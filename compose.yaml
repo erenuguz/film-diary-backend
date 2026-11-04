@@ -1,0 +1,14 @@
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: film_diary
+      POSTGRES_USER: film_diary
+      POSTGRES_PASSWORD: "${FILM_DIARY_DB_PASSWORD:?Set FILM_DIARY_DB_PASSWORD in .env}"
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+
+volumes:
+  postgres_data:
