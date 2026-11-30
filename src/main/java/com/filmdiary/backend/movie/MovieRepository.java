@@ -1,4 +1,4 @@
-package com.filmdiary.backend;
+package com.filmdiary.backend.movie;
 
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
