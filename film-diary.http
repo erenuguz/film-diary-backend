@@ -4,3 +4,23 @@ GET http://localhost:8080/actuator/health
 ### Backend üzerinden TMDB film detayı
 GET http://localhost:8080/api/catalog/tmdb/movies/11
 Accept: application/json
+
+### Var olan film
+GET http://localhost:8080/api/catalog/tmdb/movies/11
+Accept: application/json
+
+### Bulunmayan film
+GET http://localhost:8080/api/catalog/tmdb/movies/999999999
+Accept: application/problem+json
+
+### Popüler filmler - birinci sayfa
+GET http://localhost:8080/api/catalog/tmdb/movies/popular?page=1
+Accept: application/json
+
+### Popüler filmler - ikinci sayfa
+GET http://localhost:8080/api/catalog/tmdb/movies/popular?page=2
+Accept: application/json
+
+### Geçersiz sayfa
+GET http://localhost:8080/api/catalog/tmdb/movies/popular?page=0
+Accept: application/json, application/problem+json

@@ -2,3 +2,8 @@
 GET https://api.themoviedb.org/3/movie/11?language=tr-TR
 Authorization: Bearer {{tmdbToken}}
 Accept: application/json
+
+### Popüler filmlerin ilk sayfası
+GET https://api.themoviedb.org/3/movie/popular?language=tr-TR&page=1
+Authorization: Bearer {{tmdbToken}}
+Accept: application/json
