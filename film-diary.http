@@ -1,4 +1,6 @@
+### Uygulama sağlık kontrolü
 GET http://localhost:8080/actuator/health
 
-###
-GET http://localhost:8080/api/movies/3
+### Backend üzerinden TMDB film detayı
+GET http://localhost:8080/api/catalog/tmdb/movies/11
+Accept: application/json

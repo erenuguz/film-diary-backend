@@ -1,0 +1,4 @@
+### TMDB'den tek film getir
+GET https://api.themoviedb.org/3/movie/11?language=tr-TR
+Authorization: Bearer {{tmdbToken}}
+Accept: application/json
