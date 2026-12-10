@@ -43,9 +43,7 @@ public class CatalogService {
     public CatalogPageResponse getPopularMovies(int page) {
         TmdbMoviePageResponse response = tmdbClient.getPopularMovies(page);
 
-        List<MovieDetailsResponse> items = response.results().stream()
-                .map(tmdbMapper::toMovieDetailsResponse)
-                .toList();
+        List<MovieDetailsResponse> items = mapMoviePage(response);
 
         return new CatalogPageResponse(
                 response.page(),
@@ -59,9 +57,7 @@ public class CatalogService {
         TmdbMoviePageResponse response =
                 tmdbClient.searchMovies(query, page);
 
-        List<MovieDetailsResponse> items = response.results().stream()
-                .map(tmdbMapper::toMovieDetailsResponse)
-                .toList();
+        List<MovieDetailsResponse> items = mapMoviePage(response);
 
         return new CatalogPageResponse(
                 response.page(),
@@ -130,7 +126,8 @@ public class CatalogService {
             Integer yearTo,
             CatalogSort sort,
             Double minRating,
-            Double maxRating
+            Double maxRating,
+            DiscoverOptions options
     ) {
         TmdbMoviePageResponse response =
                 tmdbClient.discoverMovies(
@@ -140,12 +137,11 @@ public class CatalogService {
                         yearTo,
                         sort,
                         minRating,
-                        maxRating
+                        maxRating,
+                        options
                 );
 
-        List<MovieDetailsResponse> items = response.results().stream()
-                .map(tmdbMapper::toMovieDetailsResponse)
-                .toList();
+        List<MovieDetailsResponse> items = mapMoviePage(response);
 
         return new CatalogPageResponse(
                 response.page(),
@@ -162,7 +158,8 @@ public class CatalogService {
             Integer yearTo,
             CatalogSort sort,
             Double minRating,
-            Double maxRating
+            Double maxRating,
+            DiscoverOptions options
     ) {
         TmdbSeriesPageResponse response =
                 tmdbClient.discoverSeries(
@@ -172,7 +169,8 @@ public class CatalogService {
                         yearTo,
                         sort,
                         minRating,
-                        maxRating
+                        maxRating,
+                        options
                 );
 
         List<SeriesDetailsResponse> items =
@@ -185,4 +183,13 @@ public class CatalogService {
                 items
         );
     }
+
+    private List<MovieDetailsResponse> mapMoviePage(TmdbMoviePageResponse response) {
+        if (response.results().isEmpty()) return List.of();
+        TmdbGenreListResponse genres = tmdbClient.getMovieGenres();
+        return response.results().stream()
+                .map(movie -> tmdbMapper.toMovieDetailsResponse(movie, genres.genres()))
+                .toList();
+    }
+
 }

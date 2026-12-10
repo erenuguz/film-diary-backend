@@ -29,6 +29,9 @@ public record TmdbMovieResponse(
         Integer voteCount,
 
         @JsonProperty("backdrop_path")
-                String backdropPath
+        String backdropPath,
+
+        @JsonProperty("genre_ids")
+        List<Integer> genreIds
 ) {
 }

@@ -13,6 +13,8 @@ import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesPageResponse;
 import org.springframework.cache.annotation.Cacheable;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbGenreListResponse;
 import com.filmdiary.backend.catalog.CatalogSort;
+import com.filmdiary.backend.catalog.DiscoverOptions;
+import org.springframework.web.util.UriBuilder;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -186,6 +188,7 @@ public class TmdbClient {
         }
     }
 
+    @Cacheable(cacheNames = "tmdbMovieGenres", sync = true)
     public TmdbGenreListResponse getMovieGenres() {
         return getGenres("/genre/movie/list");
     }
@@ -238,7 +241,8 @@ public class TmdbClient {
             Integer yearTo,
             CatalogSort sort,
             Double minRating,
-            Double maxRating
+            Double maxRating,
+            DiscoverOptions options
     ) {
         String genres = genreIds.stream()
                 .map(String::valueOf)
@@ -282,6 +286,7 @@ public class TmdbClient {
                             builder.queryParam("vote_average.lte", maxRating);
                         }
 
+                        applyDiscoverOptions(builder, options);
                         return builder.build();
                     })
                     .retrieve()
@@ -309,7 +314,8 @@ public class TmdbClient {
             Integer yearTo,
             CatalogSort sort,
             Double minRating,
-            Double maxRating
+            Double maxRating,
+            DiscoverOptions options
     ) {
         String genres = genreIds.stream()
                 .map(String::valueOf)
@@ -353,6 +359,7 @@ public class TmdbClient {
                             builder.queryParam("vote_average.lte", maxRating);
                         }
 
+                        applyDiscoverOptions(builder, options);
                         return builder.build();
                     })
                     .retrieve()
@@ -372,4 +379,23 @@ public class TmdbClient {
             );
         }
     }
+    private void applyDiscoverOptions(UriBuilder builder, DiscoverOptions options) {
+        switch (options.duration()) {
+            case "short" -> builder.queryParam("with_runtime.gte", 1).queryParam("with_runtime.lte", 90);
+            case "medium" -> builder.queryParam("with_runtime.gte", 91).queryParam("with_runtime.lte", 120);
+            case "long" -> builder.queryParam("with_runtime.gte", 121);
+            default -> { }
+        }
+        if (!options.originalLanguage().isEmpty()) {
+            builder.queryParam("with_original_language", options.originalLanguage());
+        }
+        if (!options.providerIds().isEmpty()) {
+            String providers = options.providerIds().stream()
+                    .map(String::valueOf).collect(Collectors.joining("|"));
+            builder.queryParam("watch_region", "TR")
+                    .queryParam("with_watch_providers", providers)
+                    .queryParam("with_watch_monetization_types", "flatrate");
+        }
+    }
+
 }

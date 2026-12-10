@@ -1,0 +1,25 @@
+package com.filmdiary.backend.catalog;
+
+import com.filmdiary.backend.catalog.tmdb.TmdbMapper;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbGenreResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbMovieResponse;
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class TmdbMovieGenreMappingTest {
+    @Test
+    void resolvesListGenreIdsWithoutRequestingEveryMovieDetail() {
+        TmdbMovieResponse movie = new TmdbMovieResponse(
+                11, "Film", "", null, "Film", "2020-01-01", null,
+                null, 8.0, 100, null, List.of(35)
+        );
+        var mapped = new TmdbMapper().toMovieDetailsResponse(movie, List.of(
+                new TmdbGenreResponse(18, "Dram"), new TmdbGenreResponse(35, "Komedi")
+        ));
+        assertEquals(List.of("Komedi"), mapped.genres());
+        assertEquals(11, mapped.tmdbId());
+    }
+}

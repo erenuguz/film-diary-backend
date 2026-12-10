@@ -191,7 +191,10 @@ public class CatalogController {
             @RequestParam(name = "minRating", required = false)
             Double minRating,
             @RequestParam(name = "maxRating", required = false)
-            Double maxRating
+            Double maxRating,
+            @RequestParam(name = "duration", defaultValue = "all") String duration,
+            @RequestParam(name = "originalLanguage", defaultValue = "") String originalLanguage,
+            @RequestParam(name = "providerIds", required = false) List<Integer> providerIds
     ) {
         if (page < 1 || page > 500) {
             throw new ResponseStatusException(
@@ -220,7 +223,8 @@ public class CatalogController {
                 yearTo,
                 parseSort(sort),
                 minRating,
-                maxRating
+                maxRating,
+                new DiscoverOptions(duration, originalLanguage, providerIds)
         );
     }
 
@@ -238,7 +242,10 @@ public class CatalogController {
             @RequestParam(name = "minRating", required = false)
             Double minRating,
             @RequestParam(name = "maxRating", required = false)
-            Double maxRating
+            Double maxRating,
+            @RequestParam(name = "duration", defaultValue = "all") String duration,
+            @RequestParam(name = "originalLanguage", defaultValue = "") String originalLanguage,
+            @RequestParam(name = "providerIds", required = false) List<Integer> providerIds
     ) {
         if (page < 1 || page > 500) {
             throw new ResponseStatusException(
@@ -267,7 +274,8 @@ public class CatalogController {
                 yearTo,
                 parseSort(sort),
                 minRating,
-                maxRating
+                maxRating,
+                new DiscoverOptions(duration, originalLanguage, providerIds)
         );
     }
 }
