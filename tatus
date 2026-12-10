@@ -1,0 +1,23 @@
+ film-diary.http                                    |  18 [32m+[m[31m-[m
+ pom.xml                                            |   9 [32m+[m
+ .../backend/catalog/CatalogController.java         | 230 [32m++++++++++++++++[m
+ .../filmdiary/backend/catalog/CatalogService.java  | 165 [32m++++++++++[m[31m-[m
+ .../com/filmdiary/backend/catalog/CatalogSort.java |   8 [32m+[m
+ .../backend/catalog/SeriesCatalogEnricher.java     |  48 [32m++++[m
+ .../backend/catalog/SeriesPageEnricher.java        |  75 [32m+++++[m
+ .../backend/catalog/dto/GenreResponse.java         |   7 [32m+[m
+ .../backend/catalog/dto/MovieDetailsResponse.java  |  12 [32m+[m[31m-[m
+ .../backend/catalog/dto/SeriesDetailsResponse.java |  20 [32m++[m
+ .../backend/catalog/dto/SeriesPageResponse.java    |  11 [32m+[m
+ .../filmdiary/backend/catalog/tmdb/TmdbClient.java | 302 [32m+++++++++++++++++++++[m
+ .../filmdiary/backend/catalog/tmdb/TmdbMapper.java |  94 [32m+++++++[m
+ .../catalog/tmdb/dto/TmdbGenreListResponse.java    |   8 [32m+[m
+ .../catalog/tmdb/dto/TmdbGenreResponse.java        |   7 [32m+[m
+ .../catalog/tmdb/dto/TmdbMovieResponse.java        |  28 [32m+[m[31m-[m
+ .../catalog/tmdb/dto/TmdbSeriesPageResponse.java   |  17 [32m++[m
+ .../catalog/tmdb/dto/TmdbSeriesResponse.java       |  40 [32m+++[m
+ .../backend/shared/cache/CacheConfig.java          |   9 [32m+[m
+ .../shared/config/CatalogExecutorConfig.java       |  22 [32m++[m
+ src/main/resources/application.properties          |   5 [32m+[m[31m-[m
+ tmdb.http                                          |  10 [32m+[m
+ 22 files changed, 1124 insertions(+), 21 deletions(-)

@@ -8,6 +8,15 @@ import com.filmdiary.backend.catalog.exception.CatalogItemNotFoundException;
 import com.filmdiary.backend.catalog.exception.CatalogProviderUnavailableException;
 import org.springframework.web.client.ResourceAccessException;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbMoviePageResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesPageResponse;
+import org.springframework.cache.annotation.Cacheable;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbGenreListResponse;
+import com.filmdiary.backend.catalog.CatalogSort;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.stream.Collectors;
 
 @Component
 public class TmdbClient {
@@ -66,6 +75,299 @@ public class TmdbClient {
         } catch (ResourceAccessException exception) {
             throw new CatalogProviderUnavailableException(
                     "Film bilgisi sağlayıcısına şu anda ulaşılamıyor.",
+                    exception
+            );
+        }
+    }
+
+    public TmdbMoviePageResponse searchMovies(String query, int page) {
+        try {
+            TmdbMoviePageResponse response = restClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/search/movie")
+                            .queryParam("query", query)
+                            .queryParam("language", "tr-TR")
+                            .queryParam("page", page)
+                            .build())
+                    .retrieve()
+                    .body(TmdbMoviePageResponse.class);
+
+            if (response == null) {
+                throw new IllegalStateException("TMDB boş yanıt döndürdü.");
+            }
+
+            return response;
+        } catch (ResourceAccessException exception) {
+            throw new CatalogProviderUnavailableException(
+                    "Film bilgisi sağlayıcısına şu anda ulaşılamıyor.",
+                    exception
+            );
+        }
+    }
+
+    @Cacheable(
+            cacheNames = "tmdbSeriesDetails",
+            key = "#p0",
+            sync = true
+    )
+    public TmdbSeriesResponse getSeries(int seriesId) {
+        try {
+            TmdbSeriesResponse series = restClient.get()
+                    .uri("/tv/{id}?language=tr-TR", seriesId)
+                    .retrieve()
+                    .onStatus(status -> status.value() == 404,
+                            (request, response) -> {
+                                throw new CatalogItemNotFoundException(
+                                        "TMDB kimliği " + seriesId
+                                                + " olan dizi bulunamadı."
+                                );
+                            })
+                    .body(TmdbSeriesResponse.class);
+
+            if (series == null) {
+                throw new IllegalStateException("TMDB boş yanıt döndürdü.");
+            }
+
+            return series;
+        } catch (ResourceAccessException exception) {
+            throw new CatalogProviderUnavailableException(
+                    "Dizi bilgisi sağlayıcısına şu anda ulaşılamıyor.",
+                    exception
+            );
+        }
+    }
+
+    public TmdbSeriesPageResponse searchSeries(String query, int page) {
+        try {
+            TmdbSeriesPageResponse response = restClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/search/tv")
+                            .queryParam("query", query)
+                            .queryParam("language", "tr-TR")
+                            .queryParam("page", page)
+                            .build())
+                    .retrieve()
+                    .body(TmdbSeriesPageResponse.class);
+
+            if (response == null) {
+                throw new IllegalStateException("TMDB boş yanıt döndürdü.");
+            }
+
+            return response;
+        } catch (ResourceAccessException exception) {
+            throw new CatalogProviderUnavailableException(
+                    "Dizi bilgisi sağlayıcısına şu anda ulaşılamıyor.",
+                    exception
+            );
+        }
+    }
+
+    public TmdbSeriesPageResponse getPopularSeries(int page) {
+        try {
+            TmdbSeriesPageResponse response = restClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path("/tv/popular")
+                            .queryParam("language", "tr-TR")
+                            .queryParam("page", page)
+                            .build())
+                    .retrieve()
+                    .body(TmdbSeriesPageResponse.class);
+
+            if (response == null) {
+                throw new IllegalStateException("TMDB boş yanıt döndürdü.");
+            }
+
+            return response;
+        } catch (ResourceAccessException exception) {
+            throw new CatalogProviderUnavailableException(
+                    "Dizi bilgisi sağlayıcısına şu anda ulaşılamıyor.",
+                    exception
+            );
+        }
+    }
+
+    public TmdbGenreListResponse getMovieGenres() {
+        return getGenres("/genre/movie/list");
+    }
+
+    public TmdbGenreListResponse getSeriesGenres() {
+        return getGenres("/genre/tv/list");
+    }
+
+    private TmdbGenreListResponse getGenres(String path) {
+        try {
+            TmdbGenreListResponse response = restClient.get()
+                    .uri(uriBuilder -> uriBuilder
+                            .path(path)
+                            .queryParam("language", "tr-TR")
+                            .build())
+                    .retrieve()
+                    .body(TmdbGenreListResponse.class);
+
+            if (response == null) {
+                throw new IllegalStateException(
+                        "TMDB boş tür yanıtı döndürdü."
+                );
+            }
+
+            return response;
+        } catch (ResourceAccessException exception) {
+            throw new CatalogProviderUnavailableException(
+                    "Tür bilgileri şu anda alınamıyor.",
+                    exception
+            );
+        }
+    }
+
+    private String toTmdbSort(
+            CatalogSort sort,
+            String newestSort
+    ) {
+        return switch (sort) {
+            case POPULAR -> "popularity.desc";
+            case RATING -> "vote_average.desc";
+            case NEWEST -> newestSort;
+            case MOST_VOTED -> "vote_count.desc";
+        };
+    }
+
+    public TmdbMoviePageResponse discoverMovies(
+            int page,
+            List<Integer> genreIds,
+            Integer yearFrom,
+            Integer yearTo,
+            CatalogSort sort,
+            Double minRating,
+            Double maxRating
+    ) {
+        String genres = genreIds.stream()
+                .map(String::valueOf)
+                .collect(Collectors.joining(","));
+
+        try {
+            TmdbMoviePageResponse response = restClient.get()
+                    .uri(builder -> {
+                        builder.path("/discover/movie")
+                                .queryParam("language", "tr-TR")
+                                .queryParam("page", page)
+                                .queryParam(
+                                        "sort_by",
+                                        toTmdbSort(sort, "primary_release_date.desc")
+                                )
+                                .queryParam("include_adult", false);
+
+                        if (!genres.isEmpty()) {
+                            builder.queryParam("with_genres", genres);
+                        }
+
+                        if (yearFrom != null) {
+                            builder.queryParam(
+                                    "primary_release_date.gte",
+                                    LocalDate.of(yearFrom, 1, 1).toString()
+                            );
+                        }
+
+                        if (yearTo != null) {
+                            builder.queryParam(
+                                    "primary_release_date.lte",
+                                    LocalDate.of(yearTo, 12, 31).toString()
+                            );
+                        }
+
+                        if (minRating != null) {
+                            builder.queryParam("vote_average.gte", minRating);
+                        }
+
+                        if (maxRating != null) {
+                            builder.queryParam("vote_average.lte", maxRating);
+                        }
+
+                        return builder.build();
+                    })
+                    .retrieve()
+                    .body(TmdbMoviePageResponse.class);
+
+            if (response == null) {
+                throw new IllegalStateException(
+                        "TMDB boş film listesi döndürdü."
+                );
+            }
+
+            return response;
+        } catch (ResourceAccessException exception) {
+            throw new CatalogProviderUnavailableException(
+                    "Film bilgisi sağlayıcısına şu anda ulaşılamıyor.",
+                    exception
+            );
+        }
+    }
+
+    public TmdbSeriesPageResponse discoverSeries(
+            int page,
+            List<Integer> genreIds,
+            Integer yearFrom,
+            Integer yearTo,
+            CatalogSort sort,
+            Double minRating,
+            Double maxRating
+    ) {
+        String genres = genreIds.stream()
+                .map(String::valueOf)
+                .collect(Collectors.joining(","));
+
+        try {
+            TmdbSeriesPageResponse response = restClient.get()
+                    .uri(builder -> {
+                        builder.path("/discover/tv")
+                                .queryParam("language", "tr-TR")
+                                .queryParam("page", page)
+                                .queryParam(
+                                        "sort_by",
+                                        toTmdbSort(sort, "first_air_date.desc")
+                                )
+                                .queryParam("include_adult", false);
+
+                        if (!genres.isEmpty()) {
+                            builder.queryParam("with_genres", genres);
+                        }
+
+                        if (yearFrom != null) {
+                            builder.queryParam(
+                                    "first_air_date.gte",
+                                    LocalDate.of(yearFrom, 1, 1).toString()
+                            );
+                        }
+
+                        if (yearTo != null) {
+                            builder.queryParam(
+                                    "first_air_date.lte",
+                                    LocalDate.of(yearTo, 12, 31).toString()
+                            );
+                        }
+
+                        if (minRating != null) {
+                            builder.queryParam("vote_average.gte", minRating);
+                        }
+
+                        if (maxRating != null) {
+                            builder.queryParam("vote_average.lte", maxRating);
+                        }
+
+                        return builder.build();
+                    })
+                    .retrieve()
+                    .body(TmdbSeriesPageResponse.class);
+
+            if (response == null) {
+                throw new IllegalStateException(
+                        "TMDB boş dizi listesi döndürdü."
+                );
+            }
+
+            return response;
+        } catch (ResourceAccessException exception) {
+            throw new CatalogProviderUnavailableException(
+                    "Dizi bilgisi sağlayıcısına şu anda ulaşılamıyor.",
                     exception
             );
         }
