@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Set;
 
 public record DiscoverOptions(String duration, String originalLanguage, List<Integer> providerIds) {
-    private static final Set<String> DURATIONS = Set.of("all", "short", "medium", "long");
+    private static final Set<String> DURATIONS = Set.of("all", "under60", "short", "medium", "long");
 
     public DiscoverOptions {
         duration = duration == null ? "all" : duration;
@@ -25,3 +25,4 @@ public record DiscoverOptions(String duration, String originalLanguage, List<Int
         }
     }
 }
+

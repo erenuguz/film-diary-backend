@@ -381,7 +381,8 @@ public class TmdbClient {
     }
     private void applyDiscoverOptions(UriBuilder builder, DiscoverOptions options) {
         switch (options.duration()) {
-            case "short" -> builder.queryParam("with_runtime.gte", 1).queryParam("with_runtime.lte", 90);
+            case "under60" -> builder.queryParam("with_runtime.gte", 1).queryParam("with_runtime.lte", 60);
+            case "short" -> builder.queryParam("with_runtime.gte", 61).queryParam("with_runtime.lte", 90);
             case "medium" -> builder.queryParam("with_runtime.gte", 91).queryParam("with_runtime.lte", 120);
             case "long" -> builder.queryParam("with_runtime.gte", 121);
             default -> { }
