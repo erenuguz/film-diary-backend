@@ -1,17 +1,13 @@
 package com.filmdiary.backend.catalog;
 
-import com.filmdiary.backend.catalog.dto.MovieDetailsResponse;
+import com.filmdiary.backend.catalog.dto.*;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
-import com.filmdiary.backend.catalog.dto.CatalogPageResponse;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
-import com.filmdiary.backend.catalog.dto.SeriesDetailsResponse;
-import com.filmdiary.backend.catalog.dto.SeriesPageResponse;
-import com.filmdiary.backend.catalog.dto.GenreResponse;
 
 import java.util.List;
 
@@ -277,5 +273,15 @@ public class CatalogController {
                 maxRating,
                 new DiscoverOptions(duration, originalLanguage, providerIds)
         );
+    }
+
+    @GetMapping("/tmdb/movies/{tmdbId}/credits")
+    public CardCreditsResponse getMovieCardCredits(@PathVariable int tmdbId) {
+        return catalogService.getMovieCardCredits(tmdbId);
+    }
+
+    @GetMapping("/tmdb/series/{tmdbId}/credits")
+    public CardCreditsResponse getSeriesCardCredits(@PathVariable int tmdbId) {
+        return catalogService.getSeriesCardCredits(tmdbId);
     }
 }

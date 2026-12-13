@@ -1,17 +1,13 @@
 package com.filmdiary.backend.catalog.tmdb;
 
-import com.filmdiary.backend.catalog.tmdb.dto.TmdbMovieResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.*;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import com.filmdiary.backend.catalog.exception.CatalogItemNotFoundException;
 import com.filmdiary.backend.catalog.exception.CatalogProviderUnavailableException;
 import org.springframework.web.client.ResourceAccessException;
-import com.filmdiary.backend.catalog.tmdb.dto.TmdbMoviePageResponse;
-import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesResponse;
-import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesPageResponse;
 import org.springframework.cache.annotation.Cacheable;
-import com.filmdiary.backend.catalog.tmdb.dto.TmdbGenreListResponse;
 import com.filmdiary.backend.catalog.CatalogSort;
 import com.filmdiary.backend.catalog.DiscoverOptions;
 import org.springframework.web.util.UriBuilder;
@@ -379,13 +375,15 @@ public class TmdbClient {
             );
         }
     }
+
     private void applyDiscoverOptions(UriBuilder builder, DiscoverOptions options) {
         switch (options.duration()) {
             case "under60" -> builder.queryParam("with_runtime.gte", 1).queryParam("with_runtime.lte", 60);
             case "short" -> builder.queryParam("with_runtime.gte", 61).queryParam("with_runtime.lte", 90);
             case "medium" -> builder.queryParam("with_runtime.gte", 91).queryParam("with_runtime.lte", 120);
             case "long" -> builder.queryParam("with_runtime.gte", 121);
-            default -> { }
+            default -> {
+            }
         }
         if (!options.originalLanguage().isEmpty()) {
             builder.queryParam("with_original_language", options.originalLanguage());
@@ -396,6 +394,37 @@ public class TmdbClient {
             builder.queryParam("watch_region", "TR")
                     .queryParam("with_watch_providers", providers)
                     .queryParam("with_watch_monetization_types", "flatrate");
+        }
+    }
+
+    public TmdbCardDetailsResponse getMovieCardDetails(int tmdbId) {
+        return getCardDetails("/movie/{id}", tmdbId);
+    }
+
+    public TmdbCardDetailsResponse getSeriesCardDetails(int tmdbId) {
+        return getCardDetails("/tv/{id}", tmdbId);
+    }
+
+    private TmdbCardDetailsResponse getCardDetails(String path, int tmdbId) {
+        try {
+            TmdbCardDetailsResponse details = restClient.get()
+                    .uri(path + "?language=tr-TR&append_to_response=credits,watch/providers", tmdbId)
+                    .retrieve()
+                    .onStatus(status -> status.value() == 404, (request, response) -> {
+                        throw new CatalogItemNotFoundException("İçerik bulunamadı.");
+                    })
+                    .body(TmdbCardDetailsResponse.class);
+
+            if (details == null) {
+                throw new IllegalStateException("TMDB boş kart detayı döndürdü.");
+            }
+
+            return details;
+        } catch (ResourceAccessException exception) {
+            throw new CatalogProviderUnavailableException(
+                    "Oyuncu bilgileri şu anda alınamıyor.",
+                    exception
+            );
         }
     }
 

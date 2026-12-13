@@ -6,6 +6,8 @@ import org.springframework.stereotype.Component;
 
 import java.util.List;
 
+import com.filmdiary.backend.catalog.dto.CardCreditsResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbCardDetailsResponse;
 import com.filmdiary.backend.catalog.dto.GenreResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbGenreResponse;
 import com.filmdiary.backend.catalog.dto.SeriesDetailsResponse;
@@ -108,5 +110,66 @@ public class TmdbMapper {
                 genre.id(),
                 genre.name()
         );
+    }
+
+    public CardCreditsResponse toCardCreditsResponse(
+            TmdbCardDetailsResponse details, boolean series
+    ) {
+        var credits = details.credits();
+        List<TmdbCardDetailsResponse.Person> leads = series
+                ? details.createdBy()
+                : credits == null ? null : credits.crew();
+
+        List<String> leadNames = leads == null ? List.of() : leads.stream()
+                .filter(person -> series || "Director".equals(person.job()))
+                .map(TmdbCardDetailsResponse.Person::name)
+                .filter(name -> name != null && !name.isBlank())
+                .distinct()
+                .toList();
+
+        List<CardCreditsResponse.Actor> cast =
+                credits == null || credits.cast() == null ? List.of() : credits.cast().stream()
+                        .filter(person -> person.name() != null && !person.name().isBlank())
+                        .limit(4)
+                        .map(person -> new CardCreditsResponse.Actor(
+                                person.id(),
+                                person.name(),
+                                person.character(),
+                                person.profilePath() == null || person.profilePath().isBlank()
+                                        ? null
+                                        : "https://image.tmdb.org/t/p/w185" + person.profilePath()
+                        ))
+                        .toList();
+
+        return new CardCreditsResponse(
+                series ? null : details.runtime(),
+                leadNames,
+                cast,
+                toTurkeySubscriptionProviders(details.watchProviders())
+        );
+    }
+
+    private List<CardCreditsResponse.Provider> toTurkeySubscriptionProviders(
+            TmdbCardDetailsResponse.WatchProviders watchProviders
+    ) {
+        if (watchProviders == null || watchProviders.results() == null) {
+            return List.of();
+        }
+
+        var turkey = watchProviders.results().get("TR");
+        if (turkey == null || turkey.flatrate() == null) {
+            return List.of();
+        }
+
+        return turkey.flatrate().stream()
+                .filter(provider -> provider.name() != null && !provider.name().isBlank())
+                .map(provider -> new CardCreditsResponse.Provider(
+                        provider.id(),
+                        provider.name(),
+                        provider.logoPath() == null || provider.logoPath().isBlank()
+                                ? null
+                                : "https://image.tmdb.org/t/p/w92" + provider.logoPath()
+                ))
+                .toList();
     }
 }

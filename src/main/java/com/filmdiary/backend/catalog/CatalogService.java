@@ -1,20 +1,17 @@
 package com.filmdiary.backend.catalog;
 
-import com.filmdiary.backend.catalog.dto.CatalogPageResponse;
-import com.filmdiary.backend.catalog.dto.MovieDetailsResponse;
+import com.filmdiary.backend.catalog.dto.*;
 import com.filmdiary.backend.catalog.tmdb.TmdbClient;
 import com.filmdiary.backend.catalog.tmdb.TmdbMapper;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbMoviePageResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbMovieResponse;
+import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
-import com.filmdiary.backend.catalog.dto.GenreResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbGenreListResponse;
 
 import java.util.List;
 
-import com.filmdiary.backend.catalog.dto.SeriesDetailsResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesResponse;
-import com.filmdiary.backend.catalog.dto.SeriesPageResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesPageResponse;
 
 @Service
@@ -190,6 +187,16 @@ public class CatalogService {
         return response.results().stream()
                 .map(movie -> tmdbMapper.toMovieDetailsResponse(movie, genres.genres()))
                 .toList();
+    }
+
+    @Cacheable(cacheNames = "tmdbMovieCardCredits", sync = true)
+    public CardCreditsResponse getMovieCardCredits(int tmdbId) {
+        return tmdbMapper.toCardCreditsResponse(tmdbClient.getMovieCardDetails(tmdbId), false);
+    }
+
+    @Cacheable(cacheNames = "tmdbSeriesCardCredits", sync = true)
+    public CardCreditsResponse getSeriesCardCredits(int tmdbId) {
+        return tmdbMapper.toCardCreditsResponse(tmdbClient.getSeriesCardDetails(tmdbId), true);
     }
 
 }
