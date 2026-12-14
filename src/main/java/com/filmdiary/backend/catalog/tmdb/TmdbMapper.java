@@ -136,7 +136,7 @@ public class TmdbMapper {
         List<CardCreditsResponse.Actor> cast =
                 credits == null || credits.cast() == null ? List.of() : credits.cast().stream()
                         .filter(person -> person.name() != null && !person.name().isBlank())
-                        .limit(4)
+                        .limit(10)
                         .map(person -> new CardCreditsResponse.Actor(
                                 person.id(),
                                 person.name(),
