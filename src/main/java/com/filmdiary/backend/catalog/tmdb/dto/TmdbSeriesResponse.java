@@ -35,6 +35,9 @@ public record TmdbSeriesResponse(
         String status,
 
         @JsonProperty("last_air_date")
-        String lastAirDate
+        String lastAirDate,
+
+        @JsonProperty("backdrop_path")
+        String backdropPath
 ) {
 }

@@ -15,6 +15,7 @@ public record SeriesDetailsResponse(
         Double tmdbRating,
         Integer tmdbVoteCount,
         String status,
-        String lastAirDate
+        String lastAirDate,
+        String backdropUrl
 ) {
 }

@@ -88,6 +88,11 @@ public class TmdbMapper {
                 .map(genre -> genre.name())
                 .toList();
 
+        String backdropUrl =
+                series.backdropPath() == null || series.backdropPath().isBlank()
+                        ? null
+                        : "https://image.tmdb.org/t/p/original" + series.backdropPath();
+
         return new SeriesDetailsResponse(
                 series.id(),
                 series.name(),
@@ -101,7 +106,8 @@ public class TmdbMapper {
                 series.voteAverage(),
                 series.voteCount(),
                 series.status(),
-                series.lastAirDate()
+                series.lastAirDate(),
+                backdropUrl
         );
     }
 
