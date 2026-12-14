@@ -1,49 +1,37 @@
 package com.filmdiary.backend.catalog.tmdb;
 
+import com.filmdiary.backend.catalog.dto.CardCreditsResponse;
+import com.filmdiary.backend.catalog.dto.GenreResponse;
 import com.filmdiary.backend.catalog.dto.MovieCollectionResponse;
 import com.filmdiary.backend.catalog.dto.MovieDetailsResponse;
+import com.filmdiary.backend.catalog.dto.SeriesDetailsResponse;
+import com.filmdiary.backend.catalog.dto.SeriesSeasonResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbCardDetailsResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbCollectionResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbGenreResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbMovieResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeasonResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesResponse;
+
 import org.springframework.stereotype.Component;
 
 import java.util.Comparator;
 import java.util.List;
 import java.util.Objects;
 
-import com.filmdiary.backend.catalog.dto.CardCreditsResponse;
-import com.filmdiary.backend.catalog.tmdb.dto.TmdbCardDetailsResponse;
-import com.filmdiary.backend.catalog.dto.GenreResponse;
-import com.filmdiary.backend.catalog.tmdb.dto.TmdbGenreResponse;
-import com.filmdiary.backend.catalog.dto.SeriesDetailsResponse;
-import com.filmdiary.backend.catalog.dto.SeriesSeasonResponse;
-import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeasonResponse;
-import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesResponse;
-
-
 @Component
 public class TmdbMapper {
 
-    public MovieDetailsResponse toMovieDetailsResponse(
-            TmdbMovieResponse movie
+    public MovieDetailsResponse toMovieDetailsResponse(TmdbMovieResponse movie) {
+        return toMovieDetailsResponseWithGenres(movie, List.of());
+    }
+
+    public MovieDetailsResponse toMovieDetailsResponseWithGenres(
+            TmdbMovieResponse movie, List<GenreResponse> genreCatalog
     ) {
-        String posterUrl = null;
-
-        if (movie.posterPath() != null && !movie.posterPath().isBlank()) {
-            posterUrl = "https://image.tmdb.org/t/p/w500"
-                    + movie.posterPath();
-        }
-
-        List<String> genres = movie.genres() == null
-                ? List.of()
-                : movie.genres().stream()
-                .map(genre -> genre.name())
-                .toList();
-
-        String backdropUrl =
-                movie.backdropPath() == null || movie.backdropPath().isBlank()
-                        ? null
-                        : "https://image.tmdb.org/t/p/original"
-                        + movie.backdropPath();
+        String posterUrl = imageUrl("w500", movie.posterPath());
+        String backdropUrl = imageUrl("original", movie.backdropPath());
+        List<String> genres = genreNames(movie.genres(), movie.genreIds(), genreCatalog);
 
         Integer collectionId = movie.collection() == null || movie.collection().id() <= 0
                 ? null
@@ -65,24 +53,6 @@ public class TmdbMapper {
         );
     }
 
-    public MovieDetailsResponse toMovieDetailsResponse(
-            TmdbMovieResponse movie,
-            List<TmdbGenreResponse> genreCatalog
-    ) {
-        if (movie.genres() != null || movie.genreIds() == null) {
-            return toMovieDetailsResponse(movie);
-        }
-        List<TmdbGenreResponse> genres = genreCatalog.stream()
-                .filter(genre -> movie.genreIds().contains(genre.id()))
-                .toList();
-        TmdbMovieResponse enriched = new TmdbMovieResponse(
-                movie.id(), movie.title(), movie.overview(), movie.posterPath(),
-                movie.originalTitle(), movie.releaseDate(), movie.runtime(), genres,
-                movie.voteAverage(), movie.voteCount(), movie.backdropPath(), movie.genreIds(), movie.collection()
-        );
-        return toMovieDetailsResponse(enriched);
-    }
-
     public MovieCollectionResponse toMovieCollectionResponse(TmdbCollectionResponse collection) {
         List<MovieCollectionResponse.Movie> movies = collection.parts() == null
                 ? List.of()
@@ -101,32 +71,20 @@ public class TmdbMapper {
         String releaseDate = movie.releaseDate() == null || movie.releaseDate().isBlank()
                 ? null
                 : movie.releaseDate();
-        String posterUrl = movie.posterPath() == null || movie.posterPath().isBlank()
-                ? null
-                : "https://image.tmdb.org/t/p/w342" + movie.posterPath();
+        String posterUrl = imageUrl("w342", movie.posterPath());
         return new MovieCollectionResponse.Movie(movie.id(), movie.title(), releaseDate, posterUrl);
     }
 
+    public SeriesDetailsResponse toSeriesDetailsResponse(TmdbSeriesResponse series) {
+        return toSeriesDetailsResponse(series, List.of());
+    }
+
     public SeriesDetailsResponse toSeriesDetailsResponse(
-            TmdbSeriesResponse series
+            TmdbSeriesResponse series, List<GenreResponse> genreCatalog
     ) {
-        String posterUrl = null;
-
-        if (series.posterPath() != null && !series.posterPath().isBlank()) {
-            posterUrl = "https://image.tmdb.org/t/p/w500"
-                    + series.posterPath();
-        }
-
-        List<String> genres = series.genres() == null
-                ? List.of()
-                : series.genres().stream()
-                .map(genre -> genre.name())
-                .toList();
-
-        String backdropUrl =
-                series.backdropPath() == null || series.backdropPath().isBlank()
-                        ? null
-                        : "https://image.tmdb.org/t/p/original" + series.backdropPath();
+        String posterUrl = imageUrl("w500", series.posterPath());
+        String backdropUrl = imageUrl("original", series.backdropPath());
+        List<String> genres = genreNames(series.genres(), series.genreIds(), genreCatalog);
 
         return new SeriesDetailsResponse(
                 series.id(),
@@ -170,9 +128,7 @@ public class TmdbMapper {
     }
 
     private SeriesSeasonResponse.Episode toSeriesEpisode(TmdbSeasonResponse.Episode episode) {
-        String stillUrl = episode.stillPath() == null || episode.stillPath().isBlank()
-                ? null
-                : "https://image.tmdb.org/t/p/w300" + episode.stillPath();
+        String stillUrl = imageUrl("w300", episode.stillPath());
         return new SeriesSeasonResponse.Episode(
                 episode.id(), episode.number(), episode.name(), episode.airDate(), episode.runtime(), stillUrl
         );
@@ -194,6 +150,7 @@ public class TmdbMapper {
                 : credits == null ? null : credits.crew();
 
         List<String> leadNames = leads == null ? List.of() : leads.stream()
+                .filter(Objects::nonNull)
                 .filter(person -> series || "Director".equals(person.job()))
                 .map(TmdbCardDetailsResponse.Person::name)
                 .filter(name -> name != null && !name.isBlank())
@@ -202,15 +159,14 @@ public class TmdbMapper {
 
         List<CardCreditsResponse.Actor> cast =
                 credits == null || credits.cast() == null ? List.of() : credits.cast().stream()
+                        .filter(Objects::nonNull)
                         .filter(person -> person.name() != null && !person.name().isBlank())
                         .limit(10)
                         .map(person -> new CardCreditsResponse.Actor(
                                 person.id(),
                                 person.name(),
                                 person.character(),
-                                person.profilePath() == null || person.profilePath().isBlank()
-                                        ? null
-                                        : "https://image.tmdb.org/t/p/w185" + person.profilePath()
+                                imageUrl("w185", person.profilePath())
                         ))
                         .toList();
 
@@ -235,14 +191,29 @@ public class TmdbMapper {
         }
 
         return turkey.flatrate().stream()
+                .filter(Objects::nonNull)
                 .filter(provider -> provider.name() != null && !provider.name().isBlank())
                 .map(provider -> new CardCreditsResponse.Provider(
                         provider.id(),
                         provider.name(),
-                        provider.logoPath() == null || provider.logoPath().isBlank()
-                                ? null
-                                : "https://image.tmdb.org/t/p/w92" + provider.logoPath()
+                        imageUrl("w92", provider.logoPath())
                 ))
                 .toList();
+    }
+
+    private static List<String> genreNames(
+            List<TmdbGenreResponse> genres, List<Integer> genreIds, List<GenreResponse> genreCatalog
+    ) {
+        if (genres != null) {
+            return genres.stream().filter(Objects::nonNull).map(TmdbGenreResponse::name)
+                    .filter(Objects::nonNull).toList();
+        }
+        if (genreIds == null) return List.of();
+        return genreCatalog.stream().filter(genre -> genreIds.contains(genre.id()))
+                .map(GenreResponse::name).filter(Objects::nonNull).toList();
+    }
+
+    private static String imageUrl(String size, String path) {
+        return path == null || path.isBlank() ? null : "https://image.tmdb.org/t/p/" + size + path;
     }
 }

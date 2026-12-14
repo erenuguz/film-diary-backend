@@ -12,7 +12,7 @@ public record DiscoverOptions(String duration, String originalLanguage, List<Int
     public DiscoverOptions {
         duration = duration == null ? "all" : duration;
         originalLanguage = originalLanguage == null ? "" : originalLanguage;
-        providerIds = providerIds == null ? List.of() : List.copyOf(providerIds);
+        providerIds = providerIds == null ? List.of() : providerIds;
 
         if (!DURATIONS.contains(duration)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz süre seçeneği.");
@@ -20,9 +20,10 @@ public record DiscoverOptions(String duration, String originalLanguage, List<Int
         if (!originalLanguage.isEmpty() && !originalLanguage.matches("[a-z]{2}")) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Dil kodu iki küçük harf olmalıdır.");
         }
-        if (providerIds.size() > 20 || providerIds.stream().anyMatch(id -> id <= 0)) {
+        if (providerIds.size() > 20 || providerIds.stream().anyMatch(id -> id == null || id <= 0)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz platform kimlikleri.");
         }
+        providerIds = List.copyOf(providerIds);
     }
 }
 

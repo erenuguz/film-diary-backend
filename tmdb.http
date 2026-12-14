@@ -1,19 +1,19 @@
-### TMDB'den tek film getir
+###
 GET https://api.themoviedb.org/3/movie/11?language=tr-TR
 Authorization: Bearer {{tmdbToken}}
 Accept: application/json
 
-### Popüler filmlerin ilk sayfası
+###
 GET https://api.themoviedb.org/3/movie/popular?language=tr-TR&page=1
 Authorization: Bearer {{tmdbToken}}
 Accept: application/json
 
-### Başlığa göre film ara
+###
 GET https://api.themoviedb.org/3/search/movie?query=Interstellar&language=tr-TR&page=1
 Authorization: Bearer {{tmdbToken}}
 Accept: application/json
 
-### Dizi ara
+###
 GET https://api.themoviedb.org/3/tv/1399?language=tr-TR
 Authorization: Bearer {{tmdbToken}}
 Accept: application/json

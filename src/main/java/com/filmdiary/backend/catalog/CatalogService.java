@@ -1,40 +1,37 @@
 package com.filmdiary.backend.catalog;
 
-import com.filmdiary.backend.catalog.dto.*;
+import com.filmdiary.backend.catalog.dto.CardCreditsResponse;
+import com.filmdiary.backend.catalog.dto.CatalogPageResponse;
+import com.filmdiary.backend.catalog.dto.GenreResponse;
+import com.filmdiary.backend.catalog.dto.MovieCollectionResponse;
+import com.filmdiary.backend.catalog.dto.MovieDetailsResponse;
+import com.filmdiary.backend.catalog.dto.SeriesDetailsResponse;
+import com.filmdiary.backend.catalog.dto.SeriesPageResponse;
+import com.filmdiary.backend.catalog.dto.SeriesSeasonResponse;
+import com.filmdiary.backend.catalog.exception.CatalogProviderResponseException;
 import com.filmdiary.backend.catalog.tmdb.TmdbClient;
 import com.filmdiary.backend.catalog.tmdb.TmdbMapper;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbMoviePageResponse;
-import com.filmdiary.backend.catalog.tmdb.dto.TmdbMovieResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesPageResponse;
+
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
-import com.filmdiary.backend.catalog.tmdb.dto.TmdbGenreListResponse;
 
 import java.util.List;
-
-import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesResponse;
-import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesPageResponse;
+import java.util.Objects;
 
 @Service
 public class CatalogService {
-
     private final TmdbClient tmdbClient;
     private final TmdbMapper tmdbMapper;
-    private final SeriesPageEnricher seriesPageEnricher;
 
-    public CatalogService(
-            TmdbClient tmdbClient,
-            TmdbMapper tmdbMapper,
-            SeriesPageEnricher seriesPageEnricher
-    ) {
+    public CatalogService(TmdbClient tmdbClient, TmdbMapper tmdbMapper) {
         this.tmdbClient = tmdbClient;
         this.tmdbMapper = tmdbMapper;
-        this.seriesPageEnricher = seriesPageEnricher;
     }
 
     public MovieDetailsResponse getMovieFromTmdb(int tmdbId) {
-        TmdbMovieResponse movie = tmdbClient.getMovie(tmdbId);
-
-        return tmdbMapper.toMovieDetailsResponse(movie);
+        return tmdbMapper.toMovieDetailsResponse(tmdbClient.getMovie(tmdbId));
     }
 
     @Cacheable(cacheNames = "tmdbMovieCollections", sync = true)
@@ -43,162 +40,20 @@ public class CatalogService {
     }
 
     public CatalogPageResponse getPopularMovies(int page) {
-        TmdbMoviePageResponse response = tmdbClient.getPopularMovies(page);
-
-        List<MovieDetailsResponse> items = mapMoviePage(response);
-
-        return new CatalogPageResponse(
-                response.page(),
-                response.totalPages(),
-                response.totalResults(),
-                items
-        );
+        return mapMoviePage(tmdbClient.getPopularMovies(page));
     }
 
     public CatalogPageResponse searchMovies(String query, int page) {
-        TmdbMoviePageResponse response =
-                tmdbClient.searchMovies(query, page);
-
-        List<MovieDetailsResponse> items = mapMoviePage(response);
-
-        return new CatalogPageResponse(
-                response.page(),
-                response.totalPages(),
-                response.totalResults(),
-                items
-        );
+        return mapMoviePage(tmdbClient.searchMovies(query, page));
     }
 
-    public SeriesDetailsResponse getSeriesFromTmdb(int tmdbId) {
-        TmdbSeriesResponse series = tmdbClient.getSeries(tmdbId);
-
-        return tmdbMapper.toSeriesDetailsResponse(series);
-    }
-
-    @Cacheable(cacheNames = "tmdbSeriesSeasons", sync = true)
-    public SeriesSeasonResponse getSeriesSeason(int tmdbId, int seasonNumber) {
-        return tmdbMapper.toSeriesSeasonResponse(
-                seasonNumber, tmdbClient.getSeriesSeason(tmdbId, seasonNumber)
-        );
-    }
-
-    public SeriesPageResponse searchSeries(String query, int page) {
-        TmdbSeriesPageResponse response =
-                tmdbClient.searchSeries(query, page);
-
-        List<SeriesDetailsResponse> items =
-                seriesPageEnricher.enrich(response.results());
-
-        return new SeriesPageResponse(
-                response.page(),
-                response.totalPages(),
-                response.totalResults(),
-                items
-        );
-    }
-
-    public SeriesPageResponse getPopularSeries(int page) {
-        TmdbSeriesPageResponse response =
-                tmdbClient.getPopularSeries(page);
-
-        List<SeriesDetailsResponse> items =
-                seriesPageEnricher.enrich(response.results());
-
-        return new SeriesPageResponse(
-                response.page(),
-                response.totalPages(),
-                response.totalResults(),
-                items
-        );
+    public CatalogPageResponse discoverMovies(DiscoverRequest request) {
+        return mapMoviePage(tmdbClient.discoverMovies(request));
     }
 
     public List<GenreResponse> getMovieGenres() {
-        TmdbGenreListResponse response = tmdbClient.getMovieGenres();
-
-        return response.genres().stream()
-                .map(tmdbMapper::toGenreResponse)
-                .toList();
-    }
-
-    public List<GenreResponse> getSeriesGenres() {
-        TmdbGenreListResponse response = tmdbClient.getSeriesGenres();
-
-        return response.genres().stream()
-                .map(tmdbMapper::toGenreResponse)
-                .toList();
-    }
-
-    public CatalogPageResponse discoverMovies(
-            int page,
-            List<Integer> genreIds,
-            Integer yearFrom,
-            Integer yearTo,
-            CatalogSort sort,
-            Double minRating,
-            Double maxRating,
-            DiscoverOptions options
-    ) {
-        TmdbMoviePageResponse response =
-                tmdbClient.discoverMovies(
-                        page,
-                        genreIds,
-                        yearFrom,
-                        yearTo,
-                        sort,
-                        minRating,
-                        maxRating,
-                        options
-                );
-
-        List<MovieDetailsResponse> items = mapMoviePage(response);
-
-        return new CatalogPageResponse(
-                response.page(),
-                response.totalPages(),
-                response.totalResults(),
-                items
-        );
-    }
-
-    public SeriesPageResponse discoverSeries(
-            int page,
-            List<Integer> genreIds,
-            Integer yearFrom,
-            Integer yearTo,
-            CatalogSort sort,
-            Double minRating,
-            Double maxRating,
-            DiscoverOptions options
-    ) {
-        TmdbSeriesPageResponse response =
-                tmdbClient.discoverSeries(
-                        page,
-                        genreIds,
-                        yearFrom,
-                        yearTo,
-                        sort,
-                        minRating,
-                        maxRating,
-                        options
-                );
-
-        List<SeriesDetailsResponse> items =
-                seriesPageEnricher.enrich(response.results());
-
-        return new SeriesPageResponse(
-                response.page(),
-                response.totalPages(),
-                response.totalResults(),
-                items
-        );
-    }
-
-    private List<MovieDetailsResponse> mapMoviePage(TmdbMoviePageResponse response) {
-        if (response.results().isEmpty()) return List.of();
-        TmdbGenreListResponse genres = tmdbClient.getMovieGenres();
-        return response.results().stream()
-                .map(movie -> tmdbMapper.toMovieDetailsResponse(movie, genres.genres()))
-                .toList();
+        return requireResults(tmdbClient.getMovieGenres().genres()).stream()
+                .filter(Objects::nonNull).map(tmdbMapper::toGenreResponse).toList();
     }
 
     @Cacheable(cacheNames = "tmdbMovieCardCredits", sync = true)
@@ -206,9 +61,57 @@ public class CatalogService {
         return tmdbMapper.toCardCreditsResponse(tmdbClient.getMovieCardDetails(tmdbId), false);
     }
 
+    public SeriesDetailsResponse getSeriesFromTmdb(int tmdbId) {
+        return tmdbMapper.toSeriesDetailsResponse(tmdbClient.getSeries(tmdbId));
+    }
+
+    @Cacheable(cacheNames = "tmdbSeriesSeasons", sync = true)
+    public SeriesSeasonResponse getSeriesSeason(int tmdbId, int seasonNumber) {
+        return tmdbMapper.toSeriesSeasonResponse(seasonNumber, tmdbClient.getSeriesSeason(tmdbId, seasonNumber));
+    }
+
+    public SeriesPageResponse getPopularSeries(int page) {
+        return mapSeriesPage(tmdbClient.getPopularSeries(page));
+    }
+
+    public SeriesPageResponse searchSeries(String query, int page) {
+        return mapSeriesPage(tmdbClient.searchSeries(query, page));
+    }
+
+    public SeriesPageResponse discoverSeries(DiscoverRequest request) {
+        return mapSeriesPage(tmdbClient.discoverSeries(request));
+    }
+
+    public List<GenreResponse> getSeriesGenres() {
+        return requireResults(tmdbClient.getSeriesGenres().genres()).stream()
+                .filter(Objects::nonNull).map(tmdbMapper::toGenreResponse).toList();
+    }
+
     @Cacheable(cacheNames = "tmdbSeriesCardCredits", sync = true)
     public CardCreditsResponse getSeriesCardCredits(int tmdbId) {
         return tmdbMapper.toCardCreditsResponse(tmdbClient.getSeriesCardDetails(tmdbId), true);
     }
 
+    private CatalogPageResponse mapMoviePage(TmdbMoviePageResponse response) {
+        var movies = requireResults(response.results());
+        var genres = movies.isEmpty() ? List.<GenreResponse>of() : getMovieGenres();
+        var items = movies.stream().filter(Objects::nonNull)
+                .map(movie -> tmdbMapper.toMovieDetailsResponseWithGenres(movie, genres)).toList();
+        return new CatalogPageResponse(response.page(), response.totalPages(), response.totalResults(), items);
+    }
+
+    private SeriesPageResponse mapSeriesPage(TmdbSeriesPageResponse response) {
+        var series = requireResults(response.results());
+        var genres = series.isEmpty() ? List.<GenreResponse>of() : getSeriesGenres();
+        var items = series.stream().filter(Objects::nonNull)
+                .map(item -> tmdbMapper.toSeriesDetailsResponse(item, genres)).toList();
+        return new SeriesPageResponse(response.page(), response.totalPages(), response.totalResults(), items);
+    }
+
+    private static <T> List<T> requireResults(List<T> results) {
+        if (results == null) {
+            throw new CatalogProviderResponseException("Katalog sağlayıcısından geçersiz liste alındı.", null);
+        }
+        return results;
+    }
 }

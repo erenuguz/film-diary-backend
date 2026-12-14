@@ -1,426 +1,180 @@
 package com.filmdiary.backend.catalog.tmdb;
 
-import com.filmdiary.backend.catalog.tmdb.dto.*;
-import org.springframework.beans.factory.annotation.Qualifier;
-import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestClient;
-import com.filmdiary.backend.catalog.exception.CatalogItemNotFoundException;
-import com.filmdiary.backend.catalog.exception.CatalogProviderUnavailableException;
-import org.springframework.web.client.ResourceAccessException;
-import org.springframework.cache.annotation.Cacheable;
 import com.filmdiary.backend.catalog.CatalogSort;
 import com.filmdiary.backend.catalog.DiscoverOptions;
+import com.filmdiary.backend.catalog.DiscoverRequest;
+import com.filmdiary.backend.catalog.exception.CatalogItemNotFoundException;
+import com.filmdiary.backend.catalog.exception.CatalogProviderResponseException;
+import com.filmdiary.backend.catalog.exception.CatalogProviderUnavailableException;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbCardDetailsResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbCollectionResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbGenreListResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbMoviePageResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbMovieResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeasonResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesPageResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesResponse;
+
+import org.springframework.beans.factory.annotation.Qualifier;
+import org.springframework.cache.annotation.Cacheable;
+import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 import org.springframework.web.util.UriBuilder;
 
+import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Component
 public class TmdbClient {
+    private static final String LANGUAGE = "tr-TR";
+    private static final String UNAVAILABLE = "Katalog sağlayıcısına şu anda ulaşılamıyor.";
+    private static final String INVALID_RESPONSE = "Katalog sağlayıcısından geçersiz yanıt alındı.";
 
     private final RestClient restClient;
 
-    public TmdbClient(
-            @Qualifier("tmdbRestClient") RestClient restClient
-    ) {
+    public TmdbClient(@Qualifier("tmdbRestClient") RestClient restClient) {
         this.restClient = restClient;
     }
 
     public TmdbMovieResponse getMovie(int movieId) {
-        try {
-            TmdbMovieResponse movie = restClient.get()
-                    .uri("/movie/{id}?language=tr-TR", movieId)
-                    .retrieve()
-                    .onStatus(status -> status.value() == 404,
-                            (request, response) -> {
-                                throw new CatalogItemNotFoundException(
-                                        "TMDB kimliği " + movieId
-                                                + " olan film bulunamadı."
-                                );
-                            })
-                    .body(TmdbMovieResponse.class);
-
-            if (movie == null) {
-                throw new IllegalStateException("TMDB boş yanıt döndürdü.");
-            }
-
-            return movie;
-        } catch (ResourceAccessException exception) {
-            throw new CatalogProviderUnavailableException(
-                    "Film bilgisi sağlayıcısına şu anda ulaşılamıyor.",
-                    exception
-            );
-        }
+        return get(builder -> localized(builder, "/movie/{id}").build(movieId),
+                TmdbMovieResponse.class, "Film bulunamadı.");
     }
 
     public TmdbCollectionResponse getMovieCollection(int collectionId) {
-        try {
-            TmdbCollectionResponse collection = restClient.get()
-                    .uri("/collection/{id}?language=tr-TR", collectionId)
-                    .retrieve()
-                    .onStatus(status -> status.value() == 404, (request, response) -> {
-                        throw new CatalogItemNotFoundException("Film serisi bulunamadı.");
-                    })
-                    .body(TmdbCollectionResponse.class);
-
-            if (collection == null) {
-                throw new IllegalStateException("TMDB boş koleksiyon yanıtı döndürdü.");
-            }
-
-            return collection;
-        } catch (ResourceAccessException exception) {
-            throw new CatalogProviderUnavailableException(
-                    "Film serisi bilgileri şu anda alınamıyor.", exception
-            );
-        }
+        return get(builder -> localized(builder, "/collection/{id}").build(collectionId),
+                TmdbCollectionResponse.class, "Film serisi bulunamadı.");
     }
 
     public TmdbMoviePageResponse getPopularMovies(int page) {
-        try {
-            TmdbMoviePageResponse movies = restClient.get()
-                    .uri(uriBuilder -> uriBuilder
-                            .path("/movie/popular")
-                            .queryParam("language", "tr-TR")
-                            .queryParam("page", page)
-                            .build())
-                    .retrieve()
-                    .body(TmdbMoviePageResponse.class);
-
-            if (movies == null) {
-                throw new IllegalStateException("TMDB boş yanıt döndürdü.");
-            }
-
-            return movies;
-        } catch (ResourceAccessException exception) {
-            throw new CatalogProviderUnavailableException(
-                    "Film bilgisi sağlayıcısına şu anda ulaşılamıyor.",
-                    exception
-            );
-        }
+        return get(builder -> page(builder, "/movie/popular", page).build(), TmdbMoviePageResponse.class);
     }
 
     public TmdbMoviePageResponse searchMovies(String query, int page) {
-        try {
-            TmdbMoviePageResponse response = restClient.get()
-                    .uri(uriBuilder -> uriBuilder
-                            .path("/search/movie")
-                            .queryParam("query", query)
-                            .queryParam("language", "tr-TR")
-                            .queryParam("page", page)
-                            .build())
-                    .retrieve()
-                    .body(TmdbMoviePageResponse.class);
-
-            if (response == null) {
-                throw new IllegalStateException("TMDB boş yanıt döndürdü.");
-            }
-
-            return response;
-        } catch (ResourceAccessException exception) {
-            throw new CatalogProviderUnavailableException(
-                    "Film bilgisi sağlayıcısına şu anda ulaşılamıyor.",
-                    exception
-            );
-        }
+        return get(builder -> search(builder, "/search/movie", query, page), TmdbMoviePageResponse.class);
     }
 
-    @Cacheable(
-            cacheNames = "tmdbSeriesDetails",
-            key = "#p0",
-            sync = true
-    )
+    @Cacheable(cacheNames = "tmdbSeriesDetails", sync = true)
     public TmdbSeriesResponse getSeries(int seriesId) {
-        try {
-            TmdbSeriesResponse series = restClient.get()
-                    .uri("/tv/{id}?language=tr-TR", seriesId)
-                    .retrieve()
-                    .onStatus(status -> status.value() == 404,
-                            (request, response) -> {
-                                throw new CatalogItemNotFoundException(
-                                        "TMDB kimliği " + seriesId
-                                                + " olan dizi bulunamadı."
-                                );
-                            })
-                    .body(TmdbSeriesResponse.class);
-
-            if (series == null) {
-                throw new IllegalStateException("TMDB boş yanıt döndürdü.");
-            }
-
-            return series;
-        } catch (ResourceAccessException exception) {
-            throw new CatalogProviderUnavailableException(
-                    "Dizi bilgisi sağlayıcısına şu anda ulaşılamıyor.",
-                    exception
-            );
-        }
+        return get(builder -> localized(builder, "/tv/{id}").build(seriesId),
+                TmdbSeriesResponse.class, "Dizi bulunamadı.");
     }
 
     public TmdbSeasonResponse getSeriesSeason(int seriesId, int seasonNumber) {
-        try {
-            TmdbSeasonResponse season = restClient.get()
-                    .uri("/tv/{id}/season/{seasonNumber}?language=tr-TR", seriesId, seasonNumber)
-                    .retrieve()
-                    .onStatus(status -> status.value() == 404, (request, response) -> {
-                        throw new CatalogItemNotFoundException("Dizi sezonu bulunamadı.");
-                    })
-                    .body(TmdbSeasonResponse.class);
-
-            if (season == null) {
-                throw new IllegalStateException("TMDB boş sezon yanıtı döndürdü.");
-            }
-
-            return season;
-        } catch (ResourceAccessException exception) {
-            throw new CatalogProviderUnavailableException(
-                    "Sezon bilgileri şu anda alınamıyor.", exception
-            );
-        }
+        return get(builder -> localized(builder, "/tv/{id}/season/{season}").build(seriesId, seasonNumber),
+                TmdbSeasonResponse.class, "Dizi sezonu bulunamadı.");
     }
 
     public TmdbSeriesPageResponse searchSeries(String query, int page) {
-        try {
-            TmdbSeriesPageResponse response = restClient.get()
-                    .uri(uriBuilder -> uriBuilder
-                            .path("/search/tv")
-                            .queryParam("query", query)
-                            .queryParam("language", "tr-TR")
-                            .queryParam("page", page)
-                            .build())
-                    .retrieve()
-                    .body(TmdbSeriesPageResponse.class);
-
-            if (response == null) {
-                throw new IllegalStateException("TMDB boş yanıt döndürdü.");
-            }
-
-            return response;
-        } catch (ResourceAccessException exception) {
-            throw new CatalogProviderUnavailableException(
-                    "Dizi bilgisi sağlayıcısına şu anda ulaşılamıyor.",
-                    exception
-            );
-        }
+        return get(builder -> search(builder, "/search/tv", query, page), TmdbSeriesPageResponse.class);
     }
 
     public TmdbSeriesPageResponse getPopularSeries(int page) {
-        try {
-            TmdbSeriesPageResponse response = restClient.get()
-                    .uri(uriBuilder -> uriBuilder
-                            .path("/tv/popular")
-                            .queryParam("language", "tr-TR")
-                            .queryParam("page", page)
-                            .build())
-                    .retrieve()
-                    .body(TmdbSeriesPageResponse.class);
-
-            if (response == null) {
-                throw new IllegalStateException("TMDB boş yanıt döndürdü.");
-            }
-
-            return response;
-        } catch (ResourceAccessException exception) {
-            throw new CatalogProviderUnavailableException(
-                    "Dizi bilgisi sağlayıcısına şu anda ulaşılamıyor.",
-                    exception
-            );
-        }
+        return get(builder -> page(builder, "/tv/popular", page).build(), TmdbSeriesPageResponse.class);
     }
 
     @Cacheable(cacheNames = "tmdbMovieGenres", sync = true)
     public TmdbGenreListResponse getMovieGenres() {
-        return getGenres("/genre/movie/list");
+        return get(builder -> localized(builder, "/genre/movie/list").build(), TmdbGenreListResponse.class);
     }
 
+    @Cacheable(cacheNames = "tmdbSeriesGenres", sync = true)
     public TmdbGenreListResponse getSeriesGenres() {
-        return getGenres("/genre/tv/list");
+        return get(builder -> localized(builder, "/genre/tv/list").build(), TmdbGenreListResponse.class);
     }
 
-    private TmdbGenreListResponse getGenres(String path) {
+    public TmdbMoviePageResponse discoverMovies(DiscoverRequest request) {
+        return get(builder -> discover(builder, "/discover/movie", "primary_release_date", request),
+                TmdbMoviePageResponse.class);
+    }
+
+    public TmdbSeriesPageResponse discoverSeries(DiscoverRequest request) {
+        return get(builder -> discover(builder, "/discover/tv", "first_air_date", request),
+                TmdbSeriesPageResponse.class);
+    }
+
+    public TmdbCardDetailsResponse getMovieCardDetails(int tmdbId) {
+        return getCardDetails("/movie/{id}", tmdbId);
+    }
+
+    public TmdbCardDetailsResponse getSeriesCardDetails(int tmdbId) {
+        return getCardDetails("/tv/{id}", tmdbId);
+    }
+
+    private TmdbCardDetailsResponse getCardDetails(String path, int tmdbId) {
+        return get(builder -> localized(builder, path)
+                        .queryParam("append_to_response", "credits,watch/providers")
+                        .build(tmdbId),
+                TmdbCardDetailsResponse.class, "İçerik bulunamadı.");
+    }
+
+    private <T> T get(Function<UriBuilder, URI> uri, Class<T> type) {
+        return get(uri, type, null);
+    }
+
+    private <T> T get(Function<UriBuilder, URI> uri, Class<T> type, String notFound) {
         try {
-            TmdbGenreListResponse response = restClient.get()
-                    .uri(uriBuilder -> uriBuilder
-                            .path(path)
-                            .queryParam("language", "tr-TR")
-                            .build())
-                    .retrieve()
-                    .body(TmdbGenreListResponse.class);
-
-            if (response == null) {
-                throw new IllegalStateException(
-                        "TMDB boş tür yanıtı döndürdü."
-                );
-            }
-
+            T response = restClient.get().uri(uri).retrieve().body(type);
+            if (response == null) throw new CatalogProviderResponseException(INVALID_RESPONSE, null);
             return response;
+        } catch (RestClientResponseException exception) {
+            int status = exception.getStatusCode().value();
+            if (status == 404 && notFound != null) throw new CatalogItemNotFoundException(notFound);
+            if (status == 429 || status >= 500) throw new CatalogProviderUnavailableException(UNAVAILABLE, exception);
+            throw new CatalogProviderResponseException(INVALID_RESPONSE, exception);
         } catch (ResourceAccessException exception) {
-            throw new CatalogProviderUnavailableException(
-                    "Tür bilgileri şu anda alınamıyor.",
-                    exception
-            );
+            throw new CatalogProviderUnavailableException(UNAVAILABLE, exception);
+        } catch (RestClientException exception) {
+            throw new CatalogProviderResponseException(INVALID_RESPONSE, exception);
         }
     }
 
-    private String toTmdbSort(
-            CatalogSort sort,
-            String newestSort
-    ) {
+    private static UriBuilder localized(UriBuilder builder, String path) {
+        return builder.path(path).queryParam("language", LANGUAGE);
+    }
+
+    private static UriBuilder page(UriBuilder builder, String path, int page) {
+        return localized(builder, path).queryParam("page", page);
+    }
+
+    private static URI search(UriBuilder builder, String path, String query, int page) {
+        return page(builder, path, page)
+                .queryParam("include_adult", false)
+                .queryParam("query", "{query}")
+                .build(query);
+    }
+
+    private static URI discover(UriBuilder builder, String path, String dateField, DiscoverRequest request) {
+        page(builder, path, request.page())
+                .queryParam("sort_by", toTmdbSort(request.sort(), dateField))
+                .queryParam("include_adult", false);
+
+        if (!request.genreIds().isEmpty()) builder.queryParam("with_genres", join(request.genreIds(), ","));
+        if (request.yearFrom() != null) builder.queryParam(dateField + ".gte", LocalDate.of(request.yearFrom(), 1, 1));
+        if (request.yearTo() != null) builder.queryParam(dateField + ".lte", LocalDate.of(request.yearTo(), 12, 31));
+        if (request.minRating() != null) builder.queryParam("vote_average.gte", request.minRating());
+        if (request.maxRating() != null) builder.queryParam("vote_average.lte", request.maxRating());
+
+        applyDiscoverOptions(builder, request.options());
+        return builder.build();
+    }
+
+    private static String toTmdbSort(CatalogSort sort, String dateField) {
         return switch (sort) {
             case POPULAR -> "popularity.desc";
             case RATING -> "vote_average.desc";
-            case NEWEST -> newestSort;
+            case NEWEST -> dateField + ".desc";
             case MOST_VOTED -> "vote_count.desc";
         };
     }
 
-    public TmdbMoviePageResponse discoverMovies(
-            int page,
-            List<Integer> genreIds,
-            Integer yearFrom,
-            Integer yearTo,
-            CatalogSort sort,
-            Double minRating,
-            Double maxRating,
-            DiscoverOptions options
-    ) {
-        String genres = genreIds.stream()
-                .map(String::valueOf)
-                .collect(Collectors.joining(","));
-
-        try {
-            TmdbMoviePageResponse response = restClient.get()
-                    .uri(builder -> {
-                        builder.path("/discover/movie")
-                                .queryParam("language", "tr-TR")
-                                .queryParam("page", page)
-                                .queryParam(
-                                        "sort_by",
-                                        toTmdbSort(sort, "primary_release_date.desc")
-                                )
-                                .queryParam("include_adult", false);
-
-                        if (!genres.isEmpty()) {
-                            builder.queryParam("with_genres", genres);
-                        }
-
-                        if (yearFrom != null) {
-                            builder.queryParam(
-                                    "primary_release_date.gte",
-                                    LocalDate.of(yearFrom, 1, 1).toString()
-                            );
-                        }
-
-                        if (yearTo != null) {
-                            builder.queryParam(
-                                    "primary_release_date.lte",
-                                    LocalDate.of(yearTo, 12, 31).toString()
-                            );
-                        }
-
-                        if (minRating != null) {
-                            builder.queryParam("vote_average.gte", minRating);
-                        }
-
-                        if (maxRating != null) {
-                            builder.queryParam("vote_average.lte", maxRating);
-                        }
-
-                        applyDiscoverOptions(builder, options);
-                        return builder.build();
-                    })
-                    .retrieve()
-                    .body(TmdbMoviePageResponse.class);
-
-            if (response == null) {
-                throw new IllegalStateException(
-                        "TMDB boş film listesi döndürdü."
-                );
-            }
-
-            return response;
-        } catch (ResourceAccessException exception) {
-            throw new CatalogProviderUnavailableException(
-                    "Film bilgisi sağlayıcısına şu anda ulaşılamıyor.",
-                    exception
-            );
-        }
-    }
-
-    public TmdbSeriesPageResponse discoverSeries(
-            int page,
-            List<Integer> genreIds,
-            Integer yearFrom,
-            Integer yearTo,
-            CatalogSort sort,
-            Double minRating,
-            Double maxRating,
-            DiscoverOptions options
-    ) {
-        String genres = genreIds.stream()
-                .map(String::valueOf)
-                .collect(Collectors.joining(","));
-
-        try {
-            TmdbSeriesPageResponse response = restClient.get()
-                    .uri(builder -> {
-                        builder.path("/discover/tv")
-                                .queryParam("language", "tr-TR")
-                                .queryParam("page", page)
-                                .queryParam(
-                                        "sort_by",
-                                        toTmdbSort(sort, "first_air_date.desc")
-                                )
-                                .queryParam("include_adult", false);
-
-                        if (!genres.isEmpty()) {
-                            builder.queryParam("with_genres", genres);
-                        }
-
-                        if (yearFrom != null) {
-                            builder.queryParam(
-                                    "first_air_date.gte",
-                                    LocalDate.of(yearFrom, 1, 1).toString()
-                            );
-                        }
-
-                        if (yearTo != null) {
-                            builder.queryParam(
-                                    "first_air_date.lte",
-                                    LocalDate.of(yearTo, 12, 31).toString()
-                            );
-                        }
-
-                        if (minRating != null) {
-                            builder.queryParam("vote_average.gte", minRating);
-                        }
-
-                        if (maxRating != null) {
-                            builder.queryParam("vote_average.lte", maxRating);
-                        }
-
-                        applyDiscoverOptions(builder, options);
-                        return builder.build();
-                    })
-                    .retrieve()
-                    .body(TmdbSeriesPageResponse.class);
-
-            if (response == null) {
-                throw new IllegalStateException(
-                        "TMDB boş dizi listesi döndürdü."
-                );
-            }
-
-            return response;
-        } catch (ResourceAccessException exception) {
-            throw new CatalogProviderUnavailableException(
-                    "Dizi bilgisi sağlayıcısına şu anda ulaşılamıyor.",
-                    exception
-            );
-        }
-    }
-
-    private void applyDiscoverOptions(UriBuilder builder, DiscoverOptions options) {
+    private static void applyDiscoverOptions(UriBuilder builder, DiscoverOptions options) {
         switch (options.duration()) {
             case "under60" -> builder.queryParam("with_runtime.gte", 1).queryParam("with_runtime.lte", 60);
             case "short" -> builder.queryParam("with_runtime.gte", 61).queryParam("with_runtime.lte", 90);
@@ -433,43 +187,13 @@ public class TmdbClient {
             builder.queryParam("with_original_language", options.originalLanguage());
         }
         if (!options.providerIds().isEmpty()) {
-            String providers = options.providerIds().stream()
-                    .map(String::valueOf).collect(Collectors.joining("|"));
             builder.queryParam("watch_region", "TR")
-                    .queryParam("with_watch_providers", providers)
+                    .queryParam("with_watch_providers", join(options.providerIds(), "|"))
                     .queryParam("with_watch_monetization_types", "flatrate");
         }
     }
 
-    public TmdbCardDetailsResponse getMovieCardDetails(int tmdbId) {
-        return getCardDetails("/movie/{id}", tmdbId);
+    private static String join(List<Integer> ids, String delimiter) {
+        return ids.stream().map(String::valueOf).collect(Collectors.joining(delimiter));
     }
-
-    public TmdbCardDetailsResponse getSeriesCardDetails(int tmdbId) {
-        return getCardDetails("/tv/{id}", tmdbId);
-    }
-
-    private TmdbCardDetailsResponse getCardDetails(String path, int tmdbId) {
-        try {
-            TmdbCardDetailsResponse details = restClient.get()
-                    .uri(path + "?language=tr-TR&append_to_response=credits,watch/providers", tmdbId)
-                    .retrieve()
-                    .onStatus(status -> status.value() == 404, (request, response) -> {
-                        throw new CatalogItemNotFoundException("İçerik bulunamadı.");
-                    })
-                    .body(TmdbCardDetailsResponse.class);
-
-            if (details == null) {
-                throw new IllegalStateException("TMDB boş kart detayı döndürdü.");
-            }
-
-            return details;
-        } catch (ResourceAccessException exception) {
-            throw new CatalogProviderUnavailableException(
-                    "Oyuncu bilgileri şu anda alınamıyor.",
-                    exception
-            );
-        }
-    }
-
 }

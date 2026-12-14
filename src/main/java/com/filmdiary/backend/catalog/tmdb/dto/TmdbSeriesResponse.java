@@ -27,6 +27,9 @@ public record TmdbSeriesResponse(
 
         List<TmdbGenreResponse> genres,
 
+        @JsonProperty("genre_ids")
+        List<Integer> genreIds,
+
         @JsonProperty("vote_average")
         Double voteAverage,
 
