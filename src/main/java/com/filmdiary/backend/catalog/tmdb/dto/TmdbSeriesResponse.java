@@ -1,5 +1,6 @@
 package com.filmdiary.backend.catalog.tmdb.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
@@ -38,6 +39,13 @@ public record TmdbSeriesResponse(
         String lastAirDate,
 
         @JsonProperty("backdrop_path")
-        String backdropPath
+        String backdropPath,
+
+        List<Season> seasons
 ) {
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Season(
+            @JsonProperty("season_number") Integer number,
+            String name
+    ) {}
 }

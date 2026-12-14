@@ -1,5 +1,6 @@
 package com.filmdiary.backend.catalog.tmdb.dto;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 import java.util.List;
@@ -32,6 +33,11 @@ public record TmdbMovieResponse(
         String backdropPath,
 
         @JsonProperty("genre_ids")
-        List<Integer> genreIds
+        List<Integer> genreIds,
+
+        @JsonProperty("belongs_to_collection")
+        CollectionReference collection
 ) {
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record CollectionReference(int id) {}
 }

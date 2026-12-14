@@ -54,6 +54,28 @@ public class TmdbClient {
         }
     }
 
+    public TmdbCollectionResponse getMovieCollection(int collectionId) {
+        try {
+            TmdbCollectionResponse collection = restClient.get()
+                    .uri("/collection/{id}?language=tr-TR", collectionId)
+                    .retrieve()
+                    .onStatus(status -> status.value() == 404, (request, response) -> {
+                        throw new CatalogItemNotFoundException("Film serisi bulunamadı.");
+                    })
+                    .body(TmdbCollectionResponse.class);
+
+            if (collection == null) {
+                throw new IllegalStateException("TMDB boş koleksiyon yanıtı döndürdü.");
+            }
+
+            return collection;
+        } catch (ResourceAccessException exception) {
+            throw new CatalogProviderUnavailableException(
+                    "Film serisi bilgileri şu anda alınamıyor.", exception
+            );
+        }
+    }
+
     public TmdbMoviePageResponse getPopularMovies(int page) {
         try {
             TmdbMoviePageResponse movies = restClient.get()
@@ -131,6 +153,28 @@ public class TmdbClient {
             throw new CatalogProviderUnavailableException(
                     "Dizi bilgisi sağlayıcısına şu anda ulaşılamıyor.",
                     exception
+            );
+        }
+    }
+
+    public TmdbSeasonResponse getSeriesSeason(int seriesId, int seasonNumber) {
+        try {
+            TmdbSeasonResponse season = restClient.get()
+                    .uri("/tv/{id}/season/{seasonNumber}?language=tr-TR", seriesId, seasonNumber)
+                    .retrieve()
+                    .onStatus(status -> status.value() == 404, (request, response) -> {
+                        throw new CatalogItemNotFoundException("Dizi sezonu bulunamadı.");
+                    })
+                    .body(TmdbSeasonResponse.class);
+
+            if (season == null) {
+                throw new IllegalStateException("TMDB boş sezon yanıtı döndürdü.");
+            }
+
+            return season;
+        } catch (ResourceAccessException exception) {
+            throw new CatalogProviderUnavailableException(
+                    "Sezon bilgileri şu anda alınamıyor.", exception
             );
         }
     }

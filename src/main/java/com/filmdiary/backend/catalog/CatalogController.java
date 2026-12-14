@@ -28,6 +28,14 @@ public class CatalogController {
         return catalogService.getMovieFromTmdb(tmdbId);
     }
 
+    @GetMapping("/tmdb/movies/collections/{collectionId}")
+    public MovieCollectionResponse getMovieCollection(@PathVariable("collectionId") int collectionId) {
+        if (collectionId <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz koleksiyon numarası.");
+        }
+        return catalogService.getMovieCollection(collectionId);
+    }
+
     @GetMapping("/tmdb/movies/popular")
     public CatalogPageResponse getPopularMovies(
             @RequestParam(name = "page", defaultValue = "1") int page
@@ -69,6 +77,17 @@ public class CatalogController {
             @PathVariable int tmdbId
     ) {
         return catalogService.getSeriesFromTmdb(tmdbId);
+    }
+
+    @GetMapping("/tmdb/series/{tmdbId}/seasons/{seasonNumber}")
+    public SeriesSeasonResponse getSeriesSeason(
+            @PathVariable("tmdbId") int tmdbId,
+            @PathVariable("seasonNumber") int seasonNumber
+    ) {
+        if (tmdbId <= 0 || seasonNumber < 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz dizi veya sezon numarası.");
+        }
+        return catalogService.getSeriesSeason(tmdbId, seasonNumber);
     }
 
     @GetMapping("/tmdb/series/search")

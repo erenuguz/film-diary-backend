@@ -16,6 +16,8 @@ public record SeriesDetailsResponse(
         Integer tmdbVoteCount,
         String status,
         String lastAirDate,
-        String backdropUrl
+        String backdropUrl,
+        List<Season> seasons
 ) {
+    public record Season(int number, String title) {}
 }

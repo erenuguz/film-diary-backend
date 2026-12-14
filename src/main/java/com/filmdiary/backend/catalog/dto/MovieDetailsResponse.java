@@ -13,6 +13,7 @@ public record MovieDetailsResponse(
         List<String> genres,
         Double tmdbRating,
         Integer tmdbVoteCount,
-        String backdropUrl
+        String backdropUrl,
+        Integer collectionId
 ) {
 }

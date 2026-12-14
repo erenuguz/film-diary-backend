@@ -1,16 +1,22 @@
 package com.filmdiary.backend.catalog.tmdb;
 
+import com.filmdiary.backend.catalog.dto.MovieCollectionResponse;
 import com.filmdiary.backend.catalog.dto.MovieDetailsResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbCollectionResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbMovieResponse;
 import org.springframework.stereotype.Component;
 
+import java.util.Comparator;
 import java.util.List;
+import java.util.Objects;
 
 import com.filmdiary.backend.catalog.dto.CardCreditsResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbCardDetailsResponse;
 import com.filmdiary.backend.catalog.dto.GenreResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbGenreResponse;
 import com.filmdiary.backend.catalog.dto.SeriesDetailsResponse;
+import com.filmdiary.backend.catalog.dto.SeriesSeasonResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeasonResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesResponse;
 
 
@@ -39,6 +45,10 @@ public class TmdbMapper {
                         : "https://image.tmdb.org/t/p/original"
                         + movie.backdropPath();
 
+        Integer collectionId = movie.collection() == null || movie.collection().id() <= 0
+                ? null
+                : movie.collection().id();
+
         return new MovieDetailsResponse(
                 movie.id(),
                 movie.title(),
@@ -50,7 +60,8 @@ public class TmdbMapper {
                 genres,
                 movie.voteAverage(),
                 movie.voteCount(),
-                backdropUrl
+                backdropUrl,
+                collectionId
         );
     }
 
@@ -67,9 +78,33 @@ public class TmdbMapper {
         TmdbMovieResponse enriched = new TmdbMovieResponse(
                 movie.id(), movie.title(), movie.overview(), movie.posterPath(),
                 movie.originalTitle(), movie.releaseDate(), movie.runtime(), genres,
-                movie.voteAverage(), movie.voteCount(), movie.backdropPath(), movie.genreIds()
+                movie.voteAverage(), movie.voteCount(), movie.backdropPath(), movie.genreIds(), movie.collection()
         );
         return toMovieDetailsResponse(enriched);
+    }
+
+    public MovieCollectionResponse toMovieCollectionResponse(TmdbCollectionResponse collection) {
+        List<MovieCollectionResponse.Movie> movies = collection.parts() == null
+                ? List.of()
+                : collection.parts().stream()
+                        .filter(Objects::nonNull)
+                        .filter(movie -> movie.id() > 0 && movie.title() != null && !movie.title().isBlank())
+                        .map(this::toCollectionMovie)
+                        .sorted(Comparator.comparing(MovieCollectionResponse.Movie::releaseDate,
+                                        Comparator.nullsLast(Comparator.naturalOrder()))
+                                .thenComparingInt(MovieCollectionResponse.Movie::id))
+                        .toList();
+        return new MovieCollectionResponse(collection.name(), movies);
+    }
+
+    private MovieCollectionResponse.Movie toCollectionMovie(TmdbCollectionResponse.Movie movie) {
+        String releaseDate = movie.releaseDate() == null || movie.releaseDate().isBlank()
+                ? null
+                : movie.releaseDate();
+        String posterUrl = movie.posterPath() == null || movie.posterPath().isBlank()
+                ? null
+                : "https://image.tmdb.org/t/p/w342" + movie.posterPath();
+        return new MovieCollectionResponse.Movie(movie.id(), movie.title(), releaseDate, posterUrl);
     }
 
     public SeriesDetailsResponse toSeriesDetailsResponse(
@@ -107,7 +142,39 @@ public class TmdbMapper {
                 series.voteCount(),
                 series.status(),
                 series.lastAirDate(),
-                backdropUrl
+                backdropUrl,
+                toSeriesSeasons(series.seasons())
+        );
+    }
+
+    private List<SeriesDetailsResponse.Season> toSeriesSeasons(List<TmdbSeriesResponse.Season> seasons) {
+        if (seasons == null) return List.of();
+
+        return seasons.stream()
+                .filter(Objects::nonNull)
+                .filter(season -> season.number() != null && season.number() >= 0)
+                .sorted(Comparator.comparing(TmdbSeriesResponse.Season::number))
+                .map(season -> new SeriesDetailsResponse.Season(season.number(), season.name()))
+                .toList();
+    }
+
+    public SeriesSeasonResponse toSeriesSeasonResponse(int seasonNumber, TmdbSeasonResponse season) {
+        List<SeriesSeasonResponse.Episode> episodes = season.episodes() == null
+                ? List.of()
+                : season.episodes().stream()
+                        .filter(Objects::nonNull)
+                        .sorted(Comparator.comparingInt(TmdbSeasonResponse.Episode::number))
+                        .map(this::toSeriesEpisode)
+                        .toList();
+        return new SeriesSeasonResponse(seasonNumber, episodes);
+    }
+
+    private SeriesSeasonResponse.Episode toSeriesEpisode(TmdbSeasonResponse.Episode episode) {
+        String stillUrl = episode.stillPath() == null || episode.stillPath().isBlank()
+                ? null
+                : "https://image.tmdb.org/t/p/w300" + episode.stillPath();
+        return new SeriesSeasonResponse.Episode(
+                episode.id(), episode.number(), episode.name(), episode.airDate(), episode.runtime(), stillUrl
         );
     }
 

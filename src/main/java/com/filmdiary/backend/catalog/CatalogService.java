@@ -37,6 +37,11 @@ public class CatalogService {
         return tmdbMapper.toMovieDetailsResponse(movie);
     }
 
+    @Cacheable(cacheNames = "tmdbMovieCollections", sync = true)
+    public MovieCollectionResponse getMovieCollection(int collectionId) {
+        return tmdbMapper.toMovieCollectionResponse(tmdbClient.getMovieCollection(collectionId));
+    }
+
     public CatalogPageResponse getPopularMovies(int page) {
         TmdbMoviePageResponse response = tmdbClient.getPopularMovies(page);
 
@@ -68,6 +73,13 @@ public class CatalogService {
         TmdbSeriesResponse series = tmdbClient.getSeries(tmdbId);
 
         return tmdbMapper.toSeriesDetailsResponse(series);
+    }
+
+    @Cacheable(cacheNames = "tmdbSeriesSeasons", sync = true)
+    public SeriesSeasonResponse getSeriesSeason(int tmdbId, int seasonNumber) {
+        return tmdbMapper.toSeriesSeasonResponse(
+                seasonNumber, tmdbClient.getSeriesSeason(tmdbId, seasonNumber)
+        );
     }
 
     public SeriesPageResponse searchSeries(String query, int page) {
