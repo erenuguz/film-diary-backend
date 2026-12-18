@@ -58,7 +58,7 @@ class TmdbClientTest {
     void sortsMoviesByOldestReleaseDateBeforePagination() {
         server.expect(queryParam("sort_by", "primary_release_date.asc"))
                 .andExpect(queryParam("page", "2"))
-                .andRespond(withSuccess("{\"results\":[]}", MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess("{\"page\":2,\"total_pages\":2,\"total_results\":0,\"results\":[]}", MediaType.APPLICATION_JSON));
         client.discoverMovies(discoverRequest(2, CatalogSort.OLDEST));
         server.verify();
     }
@@ -66,7 +66,7 @@ class TmdbClientTest {
     @Test
     void sortsSeriesByLowestRating() {
         server.expect(queryParam("sort_by", "vote_average.asc"))
-                .andRespond(withSuccess("{\"results\":[]}", MediaType.APPLICATION_JSON));
+                .andRespond(withSuccess("{\"page\":1,\"total_pages\":2,\"total_results\":0,\"results\":[]}", MediaType.APPLICATION_JSON));
         client.discoverSeries(discoverRequest(1, CatalogSort.LOWEST_RATING));
         server.verify();
     }
