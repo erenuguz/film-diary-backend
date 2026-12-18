@@ -96,7 +96,7 @@ public class TmdbClient {
             var response = get(builder -> localized(builder, "/trending/movie/week").build(),
                     TmdbMoviePageResponse.class);
             var results = weeklyResults(response.results(), TmdbMovieResponse::adult);
-            return new TmdbMoviePageResponse(1, 1, results.size(), results);
+            return new TmdbMoviePageResponse(1, results, 1, results.size());
         }
         return get(builder -> discover(builder, "/discover/movie", "primary_release_date", request),
                 TmdbMoviePageResponse.class);
@@ -107,7 +107,7 @@ public class TmdbClient {
             var response = get(builder -> localized(builder, "/trending/tv/week").build(),
                     TmdbSeriesPageResponse.class);
             var results = weeklyResults(response.results(), TmdbSeriesResponse::adult);
-            return new TmdbSeriesPageResponse(1, 1, results.size(), results);
+            return new TmdbSeriesPageResponse(1, results, 1, results.size());
         }
         return get(builder -> discover(builder, "/discover/tv", "first_air_date", request),
                 TmdbSeriesPageResponse.class);
