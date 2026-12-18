@@ -6,12 +6,14 @@ import com.filmdiary.backend.catalog.dto.MovieCollectionResponse;
 import com.filmdiary.backend.catalog.dto.MovieDetailsResponse;
 import com.filmdiary.backend.catalog.dto.SeriesDetailsResponse;
 import com.filmdiary.backend.catalog.dto.SeriesSeasonResponse;
+import com.filmdiary.backend.catalog.dto.SimilarContentResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbCardDetailsResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbCollectionResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbGenreResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbMovieResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeasonResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbSimilarContentResponse;
 
 import org.springframework.stereotype.Component;
 
@@ -73,6 +75,12 @@ public class TmdbMapper {
                 : movie.releaseDate();
         String posterUrl = imageUrl("w342", movie.posterPath());
         return new MovieCollectionResponse.Movie(movie.id(), movie.title(), releaseDate, posterUrl);
+    }
+
+    public SimilarContentResponse toSimilarContent(TmdbSimilarContentResponse.Item item) {
+        Double rating = item.voteCount() != null && item.voteCount() > 0 ? item.voteAverage() : null;
+        return new SimilarContentResponse(item.id(), item.title(), item.premiereDate(),
+                imageUrl("w780", item.backdropPath()), imageUrl("w342", item.posterPath()), rating);
     }
 
     public SeriesDetailsResponse toSeriesDetailsResponse(TmdbSeriesResponse series) {

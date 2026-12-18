@@ -8,20 +8,25 @@ import com.filmdiary.backend.catalog.dto.MovieDetailsResponse;
 import com.filmdiary.backend.catalog.dto.SeriesDetailsResponse;
 import com.filmdiary.backend.catalog.dto.SeriesPageResponse;
 import com.filmdiary.backend.catalog.dto.SeriesSeasonResponse;
+import com.filmdiary.backend.catalog.dto.SimilarContentResponse;
 import com.filmdiary.backend.catalog.exception.CatalogProviderResponseException;
 import com.filmdiary.backend.catalog.tmdb.TmdbClient;
 import com.filmdiary.backend.catalog.tmdb.TmdbMapper;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbMoviePageResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesPageResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbSimilarContentResponse;
 
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Objects;
 
 @Service
 public class CatalogService {
+    private static final int SIMILAR_CONTENT_LIMIT = 5;
+
     private final TmdbClient tmdbClient;
     private final TmdbMapper tmdbMapper;
 
@@ -32,6 +37,11 @@ public class CatalogService {
 
     public MovieDetailsResponse getMovieFromTmdb(int tmdbId) {
         return tmdbMapper.toMovieDetailsResponse(tmdbClient.getMovie(tmdbId));
+    }
+
+    @Cacheable(cacheNames = "tmdbSimilarMovies", sync = true)
+    public List<SimilarContentResponse> getSimilarMovies(int tmdbId) {
+        return similarPreview(tmdbClient.getSimilarMovies(tmdbId), tmdbId);
     }
 
     @Cacheable(cacheNames = "tmdbMovieCollections", sync = true)
@@ -63,6 +73,11 @@ public class CatalogService {
 
     public SeriesDetailsResponse getSeriesFromTmdb(int tmdbId) {
         return tmdbMapper.toSeriesDetailsResponse(tmdbClient.getSeries(tmdbId));
+    }
+
+    @Cacheable(cacheNames = "tmdbSimilarSeries", sync = true)
+    public List<SimilarContentResponse> getSimilarSeries(int tmdbId) {
+        return similarPreview(tmdbClient.getSimilarSeries(tmdbId), tmdbId);
     }
 
     @Cacheable(cacheNames = "tmdbSeriesSeasons", sync = true)
@@ -106,6 +121,22 @@ public class CatalogService {
         var items = series.stream().filter(Objects::nonNull)
                 .map(item -> tmdbMapper.toSeriesDetailsResponse(item, genres)).toList();
         return new SeriesPageResponse(response.page(), response.totalPages(), response.totalResults(), items);
+    }
+
+    private List<SimilarContentResponse> similarPreview(
+            TmdbSimilarContentResponse response, int currentId
+    ) {
+        var items = new LinkedHashMap<Integer, SimilarContentResponse>();
+        for (var candidate : requireResults(response.results())) {
+            if (candidate == null || candidate.id() == null || candidate.id() <= 0
+                    || candidate.id() == currentId || Boolean.TRUE.equals(candidate.adult())
+                    || candidate.title() == null || candidate.title().isBlank()) {
+                continue;
+            }
+            items.computeIfAbsent(candidate.id(), id -> tmdbMapper.toSimilarContent(candidate));
+            if (items.size() == SIMILAR_CONTENT_LIMIT) break;
+        }
+        return List.copyOf(items.values());
     }
 
     private static <T> List<T> requireResults(List<T> results) {

@@ -8,6 +8,7 @@ import com.filmdiary.backend.catalog.dto.MovieDetailsResponse;
 import com.filmdiary.backend.catalog.dto.SeriesDetailsResponse;
 import com.filmdiary.backend.catalog.dto.SeriesPageResponse;
 import com.filmdiary.backend.catalog.dto.SeriesSeasonResponse;
+import com.filmdiary.backend.catalog.dto.SimilarContentResponse;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,6 +36,12 @@ public class CatalogController {
     ) {
         validateId(tmdbId);
         return catalogService.getMovieFromTmdb(tmdbId);
+    }
+
+    @GetMapping("/tmdb/movies/{tmdbId}/similar")
+    public List<SimilarContentResponse> getSimilarMovies(@PathVariable("tmdbId") int tmdbId) {
+        validateId(tmdbId);
+        return catalogService.getSimilarMovies(tmdbId);
     }
 
     @GetMapping("/tmdb/movies/collections/{collectionId}")
@@ -67,6 +74,12 @@ public class CatalogController {
     ) {
         validateId(tmdbId);
         return catalogService.getSeriesFromTmdb(tmdbId);
+    }
+
+    @GetMapping("/tmdb/series/{tmdbId}/similar")
+    public List<SimilarContentResponse> getSimilarSeries(@PathVariable("tmdbId") int tmdbId) {
+        validateId(tmdbId);
+        return catalogService.getSimilarSeries(tmdbId);
     }
 
     @GetMapping("/tmdb/series/{tmdbId}/seasons/{seasonNumber}")

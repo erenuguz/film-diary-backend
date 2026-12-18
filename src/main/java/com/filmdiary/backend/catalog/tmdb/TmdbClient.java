@@ -14,6 +14,7 @@ import com.filmdiary.backend.catalog.tmdb.dto.TmdbMovieResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeasonResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesPageResponse;
 import com.filmdiary.backend.catalog.tmdb.dto.TmdbSeriesResponse;
+import com.filmdiary.backend.catalog.tmdb.dto.TmdbSimilarContentResponse;
 
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.cache.annotation.Cacheable;
@@ -49,6 +50,11 @@ public class TmdbClient {
                 TmdbMovieResponse.class, "Film bulunamadı.");
     }
 
+    public TmdbSimilarContentResponse getSimilarMovies(int movieId) {
+        return get(builder -> page(builder, "/movie/{id}/similar", 1).build(movieId),
+                TmdbSimilarContentResponse.class, "Film bulunamadı.");
+    }
+
     public TmdbCollectionResponse getMovieCollection(int collectionId) {
         return get(builder -> localized(builder, "/collection/{id}").build(collectionId),
                 TmdbCollectionResponse.class, "Film serisi bulunamadı.");
@@ -66,6 +72,11 @@ public class TmdbClient {
     public TmdbSeriesResponse getSeries(int seriesId) {
         return get(builder -> localized(builder, "/tv/{id}").build(seriesId),
                 TmdbSeriesResponse.class, "Dizi bulunamadı.");
+    }
+
+    public TmdbSimilarContentResponse getSimilarSeries(int seriesId) {
+        return get(builder -> page(builder, "/tv/{id}/similar", 1).build(seriesId),
+                TmdbSimilarContentResponse.class, "Dizi bulunamadı.");
     }
 
     public TmdbSeasonResponse getSeriesSeason(int seriesId, int seasonNumber) {
