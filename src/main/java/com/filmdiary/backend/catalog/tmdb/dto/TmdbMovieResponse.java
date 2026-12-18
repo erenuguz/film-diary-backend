@@ -36,7 +36,8 @@ public record TmdbMovieResponse(
         List<Integer> genreIds,
 
         @JsonProperty("belongs_to_collection")
-        CollectionReference collection
+        CollectionReference collection,
+        boolean adult
 ) {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record CollectionReference(int id) {}

@@ -185,8 +185,18 @@ public class CatalogController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Geçersiz tür kimlikleri.");
         }
 
-        return new DiscoverRequest(page, List.copyOf(genres), yearFrom, yearTo, parseSort(sort),
-                minRating, maxRating, new DiscoverOptions(duration, originalLanguage, providerIds));
+        CatalogSort selectedSort = parseSort(sort);
+        var options = new DiscoverOptions(duration, originalLanguage, providerIds);
+        if (selectedSort == CatalogSort.POPULAR_WEEK && (page != 1 || !genres.isEmpty()
+                || yearFrom != null || yearTo != null || minRating != null || maxRating != null
+                || !options.duration().equals("all") || !options.originalLanguage().isEmpty()
+                || !options.providerIds().isEmpty())) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                    "Haftalık trendler yalnızca filtresiz ilk sayfada kullanılabilir.");
+        }
+
+        return new DiscoverRequest(page, List.copyOf(genres), yearFrom, yearTo, selectedSort,
+                minRating, maxRating, options);
     }
 
     private static void validateId(int id) {
@@ -229,8 +239,11 @@ public class CatalogController {
     private static CatalogSort parseSort(String sort) {
         return switch (sort) {
             case "popular" -> CatalogSort.POPULAR;
+            case "popular-week" -> CatalogSort.POPULAR_WEEK;
             case "rating" -> CatalogSort.RATING;
+            case "rating-asc" -> CatalogSort.LOWEST_RATING;
             case "newest" -> CatalogSort.NEWEST;
+            case "oldest" -> CatalogSort.OLDEST;
             case "votes" -> CatalogSort.MOST_VOTED;
             default -> throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,

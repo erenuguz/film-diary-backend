@@ -27,7 +27,9 @@ import org.springframework.web.util.UriBuilder;
 import java.net.URI;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 @Component
@@ -90,13 +92,30 @@ public class TmdbClient {
     }
 
     public TmdbMoviePageResponse discoverMovies(DiscoverRequest request) {
+        if (request.sort() == CatalogSort.POPULAR_WEEK) {
+            var response = get(builder -> localized(builder, "/trending/movie/week").build(),
+                    TmdbMoviePageResponse.class);
+            var results = weeklyResults(response.results(), TmdbMovieResponse::adult);
+            return new TmdbMoviePageResponse(1, 1, results.size(), results);
+        }
         return get(builder -> discover(builder, "/discover/movie", "primary_release_date", request),
                 TmdbMoviePageResponse.class);
     }
 
     public TmdbSeriesPageResponse discoverSeries(DiscoverRequest request) {
+        if (request.sort() == CatalogSort.POPULAR_WEEK) {
+            var response = get(builder -> localized(builder, "/trending/tv/week").build(),
+                    TmdbSeriesPageResponse.class);
+            var results = weeklyResults(response.results(), TmdbSeriesResponse::adult);
+            return new TmdbSeriesPageResponse(1, 1, results.size(), results);
+        }
         return get(builder -> discover(builder, "/discover/tv", "first_air_date", request),
                 TmdbSeriesPageResponse.class);
+    }
+
+    private static <T> List<T> weeklyResults(List<T> results, Predicate<T> isAdult) {
+        if (results == null) throw new CatalogProviderResponseException(INVALID_RESPONSE, null);
+        return results.stream().filter(Objects::nonNull).filter(isAdult.negate()).toList();
     }
 
     public TmdbCardDetailsResponse getMovieCardDetails(int tmdbId) {
@@ -169,8 +188,11 @@ public class TmdbClient {
         return switch (sort) {
             case POPULAR -> "popularity.desc";
             case RATING -> "vote_average.desc";
+            case LOWEST_RATING -> "vote_average.asc";
             case NEWEST -> dateField + ".desc";
+            case OLDEST -> dateField + ".asc";
             case MOST_VOTED -> "vote_count.desc";
+            case POPULAR_WEEK -> throw new IllegalArgumentException("Haftalık trendler keşfet sıralaması değildir.");
         };
     }
 

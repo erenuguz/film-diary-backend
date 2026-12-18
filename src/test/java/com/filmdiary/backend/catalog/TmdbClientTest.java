@@ -12,7 +12,11 @@ import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.web.client.RestClient;
 
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.springframework.test.web.client.match.MockRestRequestMatchers.queryParam;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
@@ -48,5 +52,41 @@ class TmdbClientTest {
         server.expect(requestTo(URL)).andRespond(withSuccess("", MediaType.APPLICATION_JSON));
         assertThrows(CatalogProviderResponseException.class, () -> client.getMovie(11));
         server.verify();
+    }
+
+    @Test
+    void sortsMoviesByOldestReleaseDateBeforePagination() {
+        server.expect(queryParam("sort_by", "primary_release_date.asc"))
+                .andExpect(queryParam("page", "2"))
+                .andRespond(withSuccess("{\"results\":[]}", MediaType.APPLICATION_JSON));
+        client.discoverMovies(discoverRequest(2, CatalogSort.OLDEST));
+        server.verify();
+    }
+
+    @Test
+    void sortsSeriesByLowestRating() {
+        server.expect(queryParam("sort_by", "vote_average.asc"))
+                .andRespond(withSuccess("{\"results\":[]}", MediaType.APPLICATION_JSON));
+        client.discoverSeries(discoverRequest(1, CatalogSort.LOWEST_RATING));
+        server.verify();
+    }
+
+    @Test
+    void returnsOnePageOfWeeklyMovieTrendsWithoutAdultContent() {
+        server.expect(requestTo("https://example.test/3/trending/movie/week?language=tr-TR"))
+                .andRespond(withSuccess("""
+                        {"page":1,"total_pages":12,"total_results":240,"results":[
+                          {"id":10,"adult":true},{"id":5,"adult":false}]}
+                        """, MediaType.APPLICATION_JSON));
+        var response = client.discoverMovies(discoverRequest(1, CatalogSort.POPULAR_WEEK));
+        assertEquals(1, response.totalPages());
+        assertEquals(1, response.totalResults());
+        assertEquals(5, response.results().get(0).id());
+        server.verify();
+    }
+
+    private static DiscoverRequest discoverRequest(int page, CatalogSort sort) {
+        return new DiscoverRequest(page, List.of(), null, null, sort, null, null,
+                new DiscoverOptions(null, null, null));
     }
 }

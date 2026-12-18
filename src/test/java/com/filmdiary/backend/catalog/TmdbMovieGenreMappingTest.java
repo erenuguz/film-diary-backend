@@ -15,7 +15,7 @@ class TmdbMovieGenreMappingTest {
     void resolvesListGenreIdsWithoutRequestingEveryMovieDetail() {
         TmdbMovieResponse movie = new TmdbMovieResponse(
                 11, "Film", "", null, "Film", "2020-01-01", null,
-                null, 8.0, 100, null, List.of(35), null
+                null, 8.0, 100, null, List.of(35), null, false
         );
         var mapped = new TmdbMapper().toMovieDetailsResponseWithGenres(movie, List.of(
                 new GenreResponse(18, "Dram"), new GenreResponse(35, "Komedi")

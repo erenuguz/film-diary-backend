@@ -44,7 +44,8 @@ public record TmdbSeriesResponse(
         @JsonProperty("backdrop_path")
         String backdropPath,
 
-        List<Season> seasons
+        List<Season> seasons,
+        boolean adult
 ) {
     @JsonIgnoreProperties(ignoreUnknown = true)
     public record Season(
